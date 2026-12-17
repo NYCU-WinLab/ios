@@ -185,6 +185,7 @@ struct ConversationScreen: View {
                                     in: .capsule)
                 }
                 .buttonStyle(.plain)
+                .tapTarget()
                 .accessibilityLabel("\(reaction.emoji) \(reaction.count) 人")
             }
         }
@@ -206,8 +207,8 @@ struct ConversationScreen: View {
             if item.failed {
                 HStack(spacing: Space.medium) {
                     Text("沒送出").foregroundStyle(.red)
-                    Button("重試") { Task { await model.retry(portal, item.id) } }
-                    Button("刪除", role: .destructive) { model.discard(item.id) }
+                    Button("重試") { Task { await model.retry(portal, item.id) } }.tapTarget(Space.medium)
+                    Button("刪除", role: .destructive) { model.discard(item.id) }.tapTarget(Space.medium)
                 }
                 .font(.footnote)
             }
@@ -230,6 +231,7 @@ struct ConversationScreen: View {
                     Spacer()
                     Button("取消回覆", systemImage: "xmark") { withAnimation(.snappy) { replyTo = nil } }
                         .labelStyle(.iconOnly)
+                        .frame(minWidth: Metrics.tap, minHeight: Metrics.tap)
                 }
                 .padding(.horizontal, Space.small)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
