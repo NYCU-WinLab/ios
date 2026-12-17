@@ -5,6 +5,9 @@ import UserNotifications
 /// Notifications: asks once, then gives Portal this phone's APNs tokens (add_app_device), the alert token for
 /// mentions and direct messages and the VoIP token for calls. Portal sends by the member's own notify settings.
 /// Signing out removes them again (remove_push_device), so the next member's phone does not get the last one's pushes.
+/// A sign-in that ends by itself (revoked, or the member left the lab) leaves no token to tell the portal. The portal
+/// then finds the Keycloak session gone and drops the row on its next push; the phone clears what it shows and gives
+/// up its APNs and VoIP tokens until someone signs in again.
 @Observable
 final class Push: NSObject {
     weak var portal: Portal?
@@ -22,9 +25,12 @@ final class Push: NSObject {
     /// Asks for permission (iOS asks only the first time) and registers for remote notifications.
     func start() async {
         calls?.onVoipToken = { [weak self] _ in Task { await self?.register() } }
+        // The refresh in loadMe may just have found the sign-in ended (signInEnded): stay unregistered.
+        guard portal?.auth.signedIn == true else { return }
         let center = UNUserNotificationCenter.current()
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         guard granted else { return }
+        calls?.takeVoipPushes(true)
         UIApplication.shared.registerForRemoteNotifications()
     }
 
@@ -51,12 +57,24 @@ final class Push: NSObject {
             await removal.value
             deadline.cancel()
         }
+        stop()
+        portal?.auth.signOut()
+    }
+
+    /// The sign-in ended without the app (Keycloak refused the refresh token). The device row cannot be removed
+    /// without a token, so this install stops taking pushes; signing in again starts them over (start).
+    func signInEnded() {
+        stop()
+    }
+
+    private func stop() {
         device = nil
         registered = nil
+        UIApplication.shared.unregisterForRemoteNotifications()
+        calls?.takeVoipPushes(false)
         // The last member's messages leave the lock screen and the icon with them.
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         UNUserNotificationCenterBadge.set(0)
-        portal?.auth.signOut()
     }
 
     /// A debug build is signed for APNs' sandbox; TestFlight and the App Store for production.
