@@ -5,7 +5,7 @@
 - **Build and run on a Mac with Xcode** (workbench for Kilo): the sandbox has no Xcode. Do not take the foreground; use one simulator and shut it down after use.
 - **The project file is generated.** Edit `project.yml`, run `xcodegen generate`; `WinLab.xcodeproj`, `Info.plist` and the entitlements file are not committed.
 - **No API of our own.** Every read and write is a portal action (`Portal.run`). When the app needs something the portal lacks, add the action to the portal for the website, the API and MCP alike.
-- **The signing team never goes in the repo.** `scripts/dev.sh` reads `WINLAB_TEAM`. The APNs key and the App Store Connect key stay in kilo-secrets.
+- **The signing team never goes in the repo.** The scripts read `WINLAB_TEAM`. The APNs key and the App Store Connect key stay in kilo-secrets.
 - **Look follows zyx-tw/app's DESIGN.md**: ZyxUI tokens (`Space`, `Corner`, `Control`), glass controls, bubbles in runs, no hint text.
 - **UI copy** is Traditional Chinese. It uses no dash and no middle dot.
 
@@ -19,3 +19,11 @@
 ## Verify
 
 On a simulator, with two `/system` test accounts: send text, a reply, a reaction and a photo; close the app and receive a notification; start a call from the other account, answer it, see the video, hang up.
+
+## Real iPhone and TestFlight
+
+Both scripts sign with the App Store Connect API key (`ASC_KEY`, or the keychain's `kilo/app-store-connect`). Over ssh the Mac's keychain is locked and codesign fails with `errSecInternalComponent`: run them from a one-off LaunchAgent in the `gui/<uid>` domain.
+
+- `DEVICE=<udid> scripts/device.sh`: debug build on a connected, unlocked iPhone (APNs sandbox).
+- `UPLOAD=0 scripts/upload.sh`: release archive exported to `build/export`, to check signing without sending anything.
+- `scripts/upload.sh`: the same archive uploaded to TestFlight. Report to home before the first upload.
