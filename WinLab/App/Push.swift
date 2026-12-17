@@ -4,6 +4,7 @@ import UserNotifications
 
 /// Notifications: asks once, then gives Portal this phone's APNs tokens (add_app_device), the alert token for
 /// mentions and direct messages and the VoIP token for calls. Portal sends by the member's own notify settings.
+/// Signing out removes them again (remove_push_device), so the next member's phone does not get the last one's pushes.
 @Observable
 final class Push: NSObject {
     weak var portal: Portal?
@@ -12,6 +13,11 @@ final class Push: NSObject {
     var failed = false
     var alertToken: String? { didSet { Task { await register() } } }
     private var registered: String?
+    /// The id Portal gave this install's device row, kept across launches so a sign-out can remove it.
+    private var device: String? {
+        get { UserDefaults.standard.string(forKey: "push.device") }
+        set { UserDefaults.standard.set(newValue, forKey: "push.device") }
+    }
 
     /// Asks for permission (iOS asks only the first time) and registers for remote notifications.
     func start() async {
@@ -29,10 +35,28 @@ final class Push: NSObject {
         guard registered != key else { return }
         var input: [String: Any] = ["token": token, "server": Self.server, "device": UIDevice.current.name]
         if let voip { input["voip_token"] = voip }
+        struct Added: Decodable { let id: String }
         do {
-            try await portal.send("add_app_device", input)
+            device = try await portal.run("add_app_device", input, as: Added.self).id
             registered = key
         } catch { failed = true }
+    }
+
+    /// Removes this phone from the member's push devices, then signs out. The removal needs a token, so it goes
+    /// first; it waits at most 5 seconds, and a sign-out offline still signs out.
+    func signOut() async {
+        if let portal, let id = device {
+            let removal = Task { try? await portal.send("remove_push_device", ["id": id]) }
+            let deadline = Task { try? await Task.sleep(for: .seconds(5)); removal.cancel() }
+            await removal.value
+            deadline.cancel()
+        }
+        device = nil
+        registered = nil
+        // The last member's messages leave the lock screen and the icon with them.
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        UNUserNotificationCenterBadge.set(0)
+        portal?.auth.signOut()
     }
 
     /// A debug build is signed for APNs' sandbox; TestFlight and the App Store for production.

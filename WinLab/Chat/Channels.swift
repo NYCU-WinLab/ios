@@ -24,6 +24,7 @@ final class ChannelsModel {
 struct ChannelsScreen: View {
     @Environment(Portal.self) private var portal
     @Environment(Calls.self) private var calls
+    @Environment(Push.self) private var push
     @State private var model = ChannelsModel()
     @State private var path: [Channel] = []
     @Binding var open: String?
@@ -48,7 +49,7 @@ struct ChannelsScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("登出", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            portal.auth.signOut()
+                            Task { await push.signOut() }
                         }
                     } label: { Image(systemName: "person.crop.circle") }
                         .accessibilityLabel("帳號")
