@@ -1,4 +1,5 @@
-import CoreGraphics
+import SwiftUI
+import ZyxUI
 
 /// Layout sizes the ZyxUI tokens do not cover, in one place (iPhone only).
 enum Metrics {
@@ -17,4 +18,12 @@ enum Metrics {
     /// Your own camera in the corner of a call.
     static let selfViewWidth: CGFloat = 110
     static let selfViewHeight: CGFloat = 160
+}
+
+extension View {
+    /// Grows what a small control answers to, around it, so a finger finds it
+    /// (HIG: 44 pt) while the layout keeps its size.
+    func tapTarget(_ grow: CGFloat = Space.small) -> some View {
+        contentShape(.rect.inset(by: -grow))
+    }
 }
