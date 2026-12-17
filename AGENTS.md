@@ -26,4 +26,5 @@ Both scripts sign with the App Store Connect API key (`ASC_KEY`, or the keychain
 
 - `DEVICE=<udid> scripts/device.sh`: debug build on a connected, unlocked iPhone (APNs sandbox).
 - `UPLOAD=0 scripts/upload.sh`: release archive exported to `build/export`, to check signing without sending anything.
+- `UPLOAD=0 METHOD=release-testing scripts/upload.sh`: an ad hoc release build for the team's registered iPhones, to check production APNs on a real phone before TestFlight. A release build has no `debug-refresh-token`: sign in on the phone.
 - `scripts/upload.sh`: the same archive uploaded to TestFlight. Report to home before the first upload.
