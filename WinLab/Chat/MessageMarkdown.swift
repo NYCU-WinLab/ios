@@ -219,7 +219,14 @@ enum MessageMarkdown {
             if let (end, text) = bare[i] {
                 // An address as typed: as a link's own address it stays, anywhere else it becomes <address>.
                 let destination = i >= 2 && chars[i - 2] == "]" && chars[i - 1] == "("
-                out += destination || i >= 1 && chars[i - 1] == "<" ? String(chars[i..<end]) : "<\(text)>"
+                if destination || i >= 1 && chars[i - 1] == "<" {
+                    out += String(chars[i..<end])
+                } else if text.lowercased().hasPrefix("www.") {
+                    // Shown as typed, opened over http as the website does.
+                    out += "[" + text.replacingOccurrences(of: "_", with: "\\_") + "](<http://\(text)>)"
+                } else {
+                    out += "<\(text)>"
+                }
                 i = end
                 continue
             }
@@ -292,12 +299,15 @@ enum MessageMarkdown {
             guard let range = Range(match.range, in: words) else { continue }
             var text = words[range]
             if let stop = text.unicodeScalars.firstIndex(where: { cjkStop.contains($0) }) { text = text[..<stop] }
-            let scheme = match.url?.scheme?.lowercased() ?? ""
-            guard !text.isEmpty, ["http", "https", "mailto"].contains(scheme), !text.contains(where: { "<> ".contains($0) })
+            let lower = text.lowercased()
+            let mail = match.url?.scheme?.lowercased() == "mailto" && text.contains("@")
+            // As GFM links them: an address that starts with http://, https:// or www., or a mail address. A file name
+            // such as main.rs stays text.
+            guard !text.isEmpty, mail || lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("www."),
+                  !text.contains(where: { "<> ".contains($0) })
             else { continue }
             let start = words.distance(from: words.startIndex, to: range.lowerBound)
-            let link = text.contains(":") || text.contains("@") ? String(text) : "http://" + text
-            found[start] = (start + text.count, link)
+            found[start] = (start + text.count, String(text))
         }
         return found
     }
