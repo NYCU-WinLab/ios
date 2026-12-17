@@ -1,0 +1,6 @@
+*.xcodeproj/
+build/
+DerivedData/
+.DS_Store
+WinLab/Info.plist
+WinLab/WinLab.entitlements
