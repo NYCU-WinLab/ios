@@ -97,7 +97,7 @@ struct SignInScreen: View {
                     working = false
                 }
             } label: {
-                Text(working ? "登入中…" : "登入").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                Text(working ? "登入中…" : "登入").font(.headline).frame(maxWidth: .infinity, minHeight: Metrics.tap)
             }
             .buttonStyle(.glassProminent)
             .disabled(working)

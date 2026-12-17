@@ -7,7 +7,7 @@
 - **No API of our own.** Every read and write is a portal action (`Portal.run`). When the app needs something the portal lacks, add the action to the portal for the website, the API and MCP alike.
 - **The signing team never goes in the repo.** `scripts/dev.sh` reads `WINLAB_TEAM`. The APNs key and the App Store Connect key stay in kilo-secrets.
 - **Look follows zyx-tw/app's DESIGN.md**: ZyxUI tokens (`Space`, `Corner`, `Control`), glass controls, bubbles in runs, no hint text.
-- **UI copy** is Traditional Chinese, without dashes or `·`.
+- **UI copy** is Traditional Chinese. It uses no dash and no middle dot.
 
 ## Test against a sandbox portal
 

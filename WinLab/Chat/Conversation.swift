@@ -133,7 +133,7 @@ struct ConversationScreen: View {
             VStack(alignment: .leading, spacing: Space.small) {
                 if let reply = message.reply_to {
                     HStack(spacing: Space.small) {
-                        Capsule().fill(.secondary).frame(width: 3)
+                        Capsule().fill(.secondary).frame(width: Metrics.quoteBar)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(reply.author ?? "").font(.caption.weight(.semibold))
                             Text(reply.deleted ? "已刪除的訊息" : reply.text).font(.caption).lineLimit(2)
@@ -239,7 +239,7 @@ struct ConversationScreen: View {
                     HStack {
                         ForEach(Array(images.enumerated()), id: \.offset) { _, image in
                             Image(uiImage: image).resizable().scaledToFill()
-                                .frame(width: 64, height: 64)
+                                .frame(width: Metrics.thumbnail, height: Metrics.thumbnail)
                                 .clipShape(.rect(cornerRadius: Corner.inner))
                         }
                     }
@@ -249,7 +249,7 @@ struct ConversationScreen: View {
                 PhotosPicker(selection: $photos, maxSelectionCount: 10, matching: .images) {
                     Image(systemName: "plus")
                         .font(.title3)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Metrics.tap, height: Metrics.tap)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
@@ -258,14 +258,14 @@ struct ConversationScreen: View {
                     .lineLimit(1...6)
                     .focused($typing)
                     .padding(.vertical, Space.small + Space.tight)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: Metrics.tap)
                     .accessibilityIdentifier("composer")
                 Button {
                     send()
                 } label: {
                     Image(systemName: "arrow.up")
                         .font(.title3.weight(.semibold))
-                        .frame(width: 44, height: 44)
+                        .frame(width: Metrics.tap, height: Metrics.tap)
                 }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)

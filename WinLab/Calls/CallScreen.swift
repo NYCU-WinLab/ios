@@ -31,7 +31,7 @@ struct CallScreen: View {
                     Button {
                         Task { await calls.hangUp() }
                     } label: {
-                        Image(systemName: "phone.down.fill").font(.title2).frame(width: 64, height: 64)
+                        Image(systemName: "phone.down.fill").font(.title2).frame(width: Metrics.callButton, height: Metrics.callButton)
                     }
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.circle)
@@ -44,7 +44,7 @@ struct CallScreen: View {
         .overlay(alignment: .topTrailing) {
             if live.camera, let track = calls.room?.localParticipant.firstCameraVideoTrack {
                 SwiftUIVideoView(track, layoutMode: .fill, mirrorMode: .mirror)
-                    .frame(width: 110, height: 160)
+                    .frame(width: Metrics.selfViewWidth, height: Metrics.selfViewHeight)
                     .clipShape(.rect(cornerRadius: Corner.inner))
                     .padding(Space.edge)
             }
@@ -85,7 +85,7 @@ struct CallScreen: View {
 
     private func control(_ symbol: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.title2).frame(width: 64, height: 64)
+            Image(systemName: symbol).font(.title2).frame(width: Metrics.callButton, height: Metrics.callButton)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
@@ -106,7 +106,7 @@ struct RingingScreen: View {
                 Text(ringing.from).font(.largeTitle.weight(.semibold))
                 Text("WinLab 通話").foregroundStyle(.white.opacity(0.7))
                 Spacer()
-                HStack(spacing: 96) {
+                HStack(spacing: Metrics.answerGap) {
                     ringButton("phone.down.fill", "拒接", tint: .red) { Task { await calls.decline() } }
                     ringButton("phone.fill", "接聽", tint: .green) { Task { await calls.answer() } }
                 }
@@ -120,7 +120,7 @@ struct RingingScreen: View {
     private func ringButton(_ symbol: String, _ label: String, tint: Color, action: @escaping () -> Void) -> some View {
         VStack(spacing: Space.small) {
             Button(action: action) {
-                Image(systemName: symbol).font(.title).frame(width: 72, height: 72)
+                Image(systemName: symbol).font(.title).frame(width: Metrics.answerButton, height: Metrics.answerButton)
             }
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.circle)
