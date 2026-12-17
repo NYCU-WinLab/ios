@@ -52,6 +52,10 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # winlab://chat/<channel id>: the portal's banner opens the app on a conversation.
+        CFBundleURLTypes:
+          - CFBundleURLName: tw.winlab.app
+            CFBundleURLSchemes: [winlab]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app
