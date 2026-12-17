@@ -1,0 +1,21 @@
+# AGENTS.md
+
+## Rules
+
+- **Build and run on a Mac with Xcode** (workbench for Kilo): the sandbox has no Xcode. Do not take the foreground; use one simulator and shut it down after use.
+- **The project file is generated.** Edit `project.yml`, run `xcodegen generate`; `WinLab.xcodeproj`, `Info.plist` and the entitlements file are not committed.
+- **No API of our own.** Every read and write is a portal action (`Portal.run`). When the app needs something the portal lacks, add the action to the portal for the website, the API and MCP alike.
+- **The signing team never goes in the repo.** `scripts/dev.sh` reads `WINLAB_TEAM`. The APNs key and the App Store Connect key stay in kilo-secrets.
+- **Look follows zyx-tw/app's DESIGN.md**: ZyxUI tokens (`Space`, `Corner`, `Control`), glass controls, bubbles in runs, no hint text.
+- **UI copy** is Traditional Chinese. It uses no dash and no middle dot.
+
+## Test against a sandbox portal
+
+1. Run the portal branch on the sandbox (port 3307) and tunnel it: `ssh -fN -L 3307:localhost:3307 sandbox`.
+2. `xcrun simctl spawn <sim> defaults write tw.winlab.app portal http://localhost:3307`.
+3. Write a `portal-app` refresh token of a `/system` test account to the app's `Documents/debug-refresh-token` (debug builds move it into the keychain).
+4. For calls, run `livekit-server` on the Mac (the simulator's WebRTC does not use a VPN interface such as Tailscale), and give the portal the same `ws://127.0.0.1:7880` through `ssh -R 7880:localhost:7880 sandbox`.
+
+## Verify
+
+On a simulator, with two `/system` test accounts: send text, a reply, a reaction and a photo; close the app and receive a notification; start a call from the other account, answer it, see the video, hang up.

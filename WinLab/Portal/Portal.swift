@@ -1,0 +1,113 @@
+import Foundation
+
+/// A failure to show: the portal's own refusal ("只有發起的人能結束群組通話") or what went wrong, in words.
+struct PortalError: LocalizedError, Equatable {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+    static let signedOut = PortalError("請重新登入")
+}
+
+/// Portal's HTTP API: every action the website and MCP have, run as the signed-in member (`POST /api/actions/<name>`),
+/// and the change stream (`GET /api/events`). The app adds no endpoint of its own.
+@Observable
+final class Portal {
+    let auth: Auth
+    /// portal.winlab.tw; a debug build may point at a sandbox (`-portal http://localhost:3307`).
+    let base: URL
+    /// The signed-in member (whoami), to tell their own messages apart.
+    private(set) var me: Me?
+
+    init(auth: Auth) {
+        self.auth = auth
+        #if DEBUG
+        if let custom = UserDefaults.standard.string(forKey: "portal"), let url = URL(string: custom) {
+            base = url
+            return
+        }
+        #endif
+        base = URL(string: "https://portal.winlab.tw")!
+    }
+
+    func loadMe() async {
+        if me == nil { me = try? await run("whoami", as: Me.self) }
+    }
+
+    /// Runs one action and decodes its result.
+    func run<Output: Decodable>(_ name: String, _ input: [String: Any] = [:], as: Output.Type = Output.self)
+        async throws -> Output
+    {
+        var request = URLRequest(url: base.appending(path: "api/actions/\(name)"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue("Bearer \(try await auth.token())", forHTTPHeaderField: "authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: input)
+        let data: Data, response: URLResponse
+        do { (data, response) = try await URLSession.shared.data(for: request) }
+        catch { throw PortalError("連不上 Portal") }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            if status == 401 { throw PortalError.signedOut }
+            let said = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
+            throw PortalError(said ?? "Portal 回應 \(status)")
+        }
+        do { return try JSONDecoder.portal.decode(Output.self, from: data) }
+        catch { throw PortalError("看不懂 Portal 的回應（\(name)）") }
+    }
+
+    /// Runs an action whose result the caller does not read.
+    func send(_ name: String, _ input: [String: Any] = [:]) async throws {
+        _ = try await run(name, input, as: Ignored.self)
+    }
+
+    /// The names of the changes anywhere in the portal the member may see, as they happen ("chat:send_chat_message").
+    /// Reconnects by itself after a deploy or a lost network; ends when the task is cancelled.
+    func changes() -> AsyncStream<String> {
+        AsyncStream { continuation in
+            let task = Task {
+                var wait: Duration = .seconds(1)
+                while !Task.isCancelled {
+                    do {
+                        var request = URLRequest(url: base.appending(path: "api/events"))
+                        request.timeoutInterval = 60
+                        request.setValue("Bearer \(try await auth.token())", forHTTPHeaderField: "authorization")
+                        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw PortalError("stream") }
+                        // Reconnected: whatever happened meanwhile is unknown, so everything reads again.
+                        continuation.yield("reconnected")
+                        wait = .seconds(1)
+                        for try await line in bytes.lines where line.hasPrefix("data: ") {
+                            continuation.yield(String(line.dropFirst(6)))
+                        }
+                    } catch {
+                        if error as? PortalError == .signedOut { break }
+                    }
+                    try? await Task.sleep(for: wait)
+                    wait = min(wait * 2, .seconds(30))
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+private struct Ignored: Decodable {
+    init(from decoder: Decoder) throws {}
+}
+
+extension JSONDecoder {
+    static let portal: JSONDecoder = {
+        let decoder = JSONDecoder()
+        let precise = ISO8601DateFormatter()
+        precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            if let date = precise.date(from: text) ?? plain.date(from: text) { return date }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: text))
+        }
+        return decoder
+    }()
+}
