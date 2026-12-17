@@ -151,7 +151,7 @@ struct ConversationScreen: View {
                 if message.deleted {
                     Text("已刪除的訊息").italic().foregroundStyle(.secondary)
                 } else if !message.body.isEmpty {
-                    Text(LocalizedStringKey(message.body.markdownSafe)).textSelection(.enabled)
+                    MessageText(text: message.body)
                 }
             }
         }
@@ -199,7 +199,7 @@ struct ConversationScreen: View {
                             .frame(maxWidth: Control.photoWidth, maxHeight: Control.photoHeight)
                             .clipShape(.rect(cornerRadius: Corner.inner))
                     }
-                    if !item.body.isEmpty { Text(item.body) }
+                    if !item.body.isEmpty { MessageText(text: item.body) }
                 }
             }
             .opacity(item.failed ? 1 : 0.6)
@@ -403,9 +403,3 @@ extension Date {
     }
 }
 
-extension String {
-    /// A member's words shown as Markdown for links and emphasis, with what Markdown would eat kept as typed.
-    var markdownSafe: String {
-        replacingOccurrences(of: "\\", with: "\\\\")
-    }
-}
