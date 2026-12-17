@@ -16,6 +16,8 @@ final class Auth {
     private(set) var signedIn: Bool
     private var access: (token: String, until: Date)?
     private var refreshing: Task<String, Error>?
+    /// Called when Keycloak refuses the refresh token, after the tokens are gone: the sign-in ended without the app.
+    var onEnded: (() -> Void)?
 
     init() {
         #if DEBUG
@@ -91,6 +93,7 @@ final class Auth {
             Keychain.delete()
             access = nil
             signedIn = false
+            onEnded?()
             throw PortalError.signedOut
         }
         guard status == 200 else { throw PortalError("登入服務沒有回應") }

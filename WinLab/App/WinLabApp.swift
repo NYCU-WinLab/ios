@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         calls.portal = portal
         push.portal = portal
         push.calls = calls
+        portal.auth.onEnded = { [push] in Task { @MainActor in push.signInEnded() } }
         UNUserNotificationCenter.current().delegate = push
         return true
     }

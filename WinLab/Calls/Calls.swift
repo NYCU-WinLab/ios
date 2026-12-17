@@ -79,6 +79,12 @@ final class Calls: NSObject {
         voip.desiredPushTypes = [.voIP]
     }
 
+    /// Turns VoIP pushes on, or off when no one is signed in: off, PushKit drops this install's VoIP token.
+    func takeVoipPushes(_ on: Bool) {
+        voip.desiredPushTypes = on ? [.voIP] : []
+        if !on { voipToken = nil }
+    }
+
     // MARK: Start, join, leave
 
     /// Starts a call in the channel (or joins the one going on there).
