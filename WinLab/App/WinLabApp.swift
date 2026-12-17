@@ -65,6 +65,12 @@ struct RootView: View {
             calls.openChannel = { open = $0 }
             push.openChannel = { open = $0 }
         }
+        // winlab://chat/<channel id>, from the portal's banner in Safari: that conversation, or the list.
+        .onOpenURL { url in
+            guard url.scheme == "winlab", url.host() == "chat" else { return }
+            let id = url.pathComponents.dropFirst().first
+            if let id, UUID(uuidString: id) != nil { open = id }
+        }
         .fullScreenCover(item: Binding(get: { calls.current }, set: { _ in })) { live in
             CallScreen(live: live)
         }
