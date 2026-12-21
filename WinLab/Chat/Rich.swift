@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import UIKit
 import ZyxUI
 
 // The kinds of message the website draws beyond words (app/chat/[id]/messages.tsx): polls, tasks, announcements,
@@ -183,6 +184,8 @@ struct CardView: Decodable, Hashable {
     let detail: String?
     let thumb: String?
     let look: String?
+    /// A photo card's photos, this one first.
+    let tiles: [String]?
     let open: Bool?
     let starts: Date?
     let ends: Date?
@@ -220,6 +223,30 @@ final class Cards {
     }
 
     func cached(message: String, ref: Ref) -> State? { read["\(message):\(ref.kind):\(ref.id)"] }
+}
+
+/// The pictures of cards at the portal's own paths, read with the member's token and kept for this run of the app.
+@MainActor
+final class CardPictures {
+    static let shared = CardPictures()
+    private var memory: [String: UIImage] = [:]
+    private var loading: [String: Task<UIImage?, Never>] = [:]
+
+    func cached(_ path: String) -> UIImage? { memory[path] }
+
+    func image(_ path: String, portal: Portal) async -> UIImage? {
+        if let image = memory[path] { return image }
+        if let task = loading[path] { return await task.value }
+        let task = Task<UIImage?, Never> {
+            guard let data = await portal.picture(path) else { return nil }
+            return UIImage(data: data)
+        }
+        loading[path] = task
+        let image = await task.value
+        loading[path] = nil
+        if let image { memory[path] = image }
+        return image
+    }
 }
 
 /// A portal object in a message (refs), as the reader may see it: its words and what its kind adds, one they may not
@@ -262,7 +289,13 @@ struct ObjectCard: View {
         case "music": badge = card.running == true ? "播放中" : "暫停"
         default: break
         }
-        return link(url, title: card.title, detail: detail, badge: badge, thumb: card.thumb)
+        return link(url, title: card.title, detail: detail, badge: badge, thumb: Self.thumb(card))
+    }
+
+    /// Where a card's picture is: a photo card's first photo, else the card's thumb.
+    static func thumb(_ card: CardView) -> String? {
+        if card.look == "photo", let first = card.tiles?.first { return "/gallery/media/\(first)/thumb" }
+        return card.thumb
     }
 
     private var hidden: some View {
@@ -278,7 +311,9 @@ struct ObjectCard: View {
         Button { openURL(url) } label: {
             CardFrame {
                 HStack(spacing: Space.medium) {
-                    if let thumb, thumb.hasPrefix("https://"), let image = URL(string: thumb) {
+                    if let thumb, thumb.hasPrefix("/") {
+                        CardPicture(path: thumb, symbol: Self.symbol(ref.kind))
+                    } else if let thumb, thumb.hasPrefix("https://"), let image = URL(string: thumb) {
                         AsyncImage(url: image) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
                             .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
                             .background(.fill.tertiary)
@@ -333,6 +368,38 @@ struct ObjectCard: View {
         case "trip": "airplane"
         case "playlist": "music.note.list"
         default: "square.grid.2x2"
+        }
+    }
+}
+
+/// A card's picture at a portal path; the kind's symbol until it comes, and when it cannot be read.
+private struct CardPicture: View {
+    @Environment(Portal.self) private var portal
+    let path: String
+    let symbol: String
+    @State private var image: UIImage?
+    @State private var tried = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .accessibilityIdentifier("card-picture")
+            } else if tried {
+                Color("Brand").opacity(0.12).overlay {
+                    Image(systemName: symbol).font(.title3).foregroundStyle(Color("Brand"))
+                }
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
+        .background(.fill.tertiary)
+        .clipShape(.rect(cornerRadius: Corner.inner))
+        .task(id: path) {
+            image = CardPictures.shared.cached(path)
+            if image == nil { image = await CardPictures.shared.image(path, portal: portal) }
+            tried = true
         }
     }
 }

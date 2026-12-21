@@ -63,6 +63,21 @@ final class Portal {
         catch { throw PortalError("看不懂 Portal 的回應（\(name)）") }
     }
 
+    /// A picture the portal serves at one of its own paths ("/gallery/media/<id>/thumb", a bento menu image), read
+    /// with the member's token as the website reads it with its session; nil when it is not a picture they may see.
+    func picture(_ path: String) async -> Data? {
+        guard path.hasPrefix("/"), let url = URL(string: path, relativeTo: base)?.absoluteURL,
+              let token = try? await auth.token() else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              http.value(forHTTPHeaderField: "content-type")?.hasPrefix("image/") == true
+        else { return nil }
+        return data
+    }
+
     /// Runs an action whose result the caller does not read.
     func send(_ name: String, _ input: [String: Any] = [:]) async throws {
         _ = try await run(name, input, as: Ignored.self)

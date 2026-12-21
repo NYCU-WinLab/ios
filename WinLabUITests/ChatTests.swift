@@ -100,6 +100,8 @@ final class ChatTests: XCTestCase {
         for kind in ["card-photo", "poll", "file", "task"] {
             XCTAssertTrue(any[kind].firstMatch.exists, "\(kind) is drawn")
         }
+        // A photo card draws its first photo, read from the portal with the member's token.
+        XCTAssertTrue(any["card-picture"].firstMatch.waitForExistence(timeout: 5), "the photo card shows its picture")
         let marked = app.scrollViews["timeline"]
         let timeline = marked.exists ? marked : app.scrollViews.firstMatch
         timeline.swipeDown()
