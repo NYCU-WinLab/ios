@@ -37,7 +37,9 @@ final class TabsTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the door asks first")
         sleep(1)
         shot("21-door-ask")
-        app.buttons["取消"].firstMatch.tap()
+        // iOS 26 shows the question as a popover with no cancel button: a tap outside it cancels.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "a tap outside closes the question")
         XCTAssertEqual(doorOpenings(), 0, "cancel does not open the door")
         door.tap()
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -107,13 +109,18 @@ final class TabsTests: XCTestCase {
     /// A conversation keeps the Messages look: no tab bar under the composer, and back brings it again.
     func testConversationHidesTabs() {
         start()
+        let today = app.tabBars.buttons["今天"]
+        XCTAssertTrue(today.waitForExistence(timeout: 5) && today.isHittable, "the tab bar shows on the list")
         shot("10-chat-tabs")
         app.staticTexts["實驗討論"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["這是最新的一則訊息"].waitForExistence(timeout: 10), "the conversation opens")
         sleep(1)
-        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "no tab bar in a conversation")
+        shot("11-conversation")
+        XCTAssertFalse(today.exists && today.isHittable, "no tab bar in a conversation")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5), "back to the list")
+        sleep(1)
+        XCTAssertTrue(today.isHittable, "the tab bar comes back on the list")
     }
 
     private func tab(_ name: String) {

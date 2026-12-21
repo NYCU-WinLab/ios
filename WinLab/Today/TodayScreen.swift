@@ -100,9 +100,11 @@ struct TodayScreen: View {
             Label(opened ? "門已打開" : opening ? "開門中…" : "開門",
                   systemImage: opened ? "door.left.hand.open" : "door.left.hand.closed")
                 .font(.headline)
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: Metrics.doorButton)
         }
         .buttonStyle(.glassProminent)
+        .tint(Color("Brand"))
         .disabled(opening || opened || model.door?.online == false)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)

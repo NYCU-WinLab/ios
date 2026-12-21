@@ -264,7 +264,9 @@ FOLDERS = {
 
 def find(body):
     query = body.get("query", "").lower()
-    return {"entries": [dict(e, folder="我的檔案") for es in FOLDERS.values() for e in es
+    where = {None: "我的檔案", **{fid: n for fid, n in PROJECTS},
+             **{e["id"]: e["name"] for e in FOLDERS[None] if e["kind"] == "folder"}}
+    return {"entries": [dict(e, folder=where.get(fid, "")) for fid, es in FOLDERS.items() for e in es
                         if query and query in e["name"].lower()]}
 
 
