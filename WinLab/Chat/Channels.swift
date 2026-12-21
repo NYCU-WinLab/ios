@@ -37,9 +37,8 @@ final class ChannelsModel {
 struct ChannelsScreen: View {
     @Environment(Portal.self) private var portal
     @Environment(Calls.self) private var calls
-    @Environment(Push.self) private var push
     @Environment(\.scenePhase) private var phase
-    @State private var model = ChannelsModel()
+    let model: ChannelsModel
     @State private var path: [Channel] = []
     @Binding var open: String?
 
@@ -75,6 +74,8 @@ struct ChannelsScreen: View {
                 // a new id gives it a new model, not the last channel's.
                 ConversationScreen(channel: channel).id(channel.id)
                     .environment(model)
+                    // A conversation keeps the Messages look: its composer at the bottom, no tab bar under it.
+                    .toolbar(.hidden, for: .tabBar)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -85,20 +86,6 @@ struct ChannelsScreen: View {
                         .accessibilityLabel("WinLab")
                 }
                 .sharedBackgroundVisibility(.hidden)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("登出", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            Task { await push.signOut() }
-                        }
-                    } label: { Image(systemName: "person.crop.circle") }
-                        .accessibilityLabel("帳號")
-                }
-            }
-        }
-        .task { await model.load(portal) }
-        .task {
-            for await change in portal.changes() where change.hasPrefix("chat:") || change == "reconnected" {
-                await model.load(portal)
             }
         }
         // Back in the app, or back from a conversation just read: read the counts again.

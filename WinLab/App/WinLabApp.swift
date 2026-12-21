@@ -53,7 +53,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if portal.auth.signedIn {
-                ChannelsScreen(open: $open)
+                MainTabs(open: $open)
                     .task {
                         await portal.loadMe()
                         await push.start()
