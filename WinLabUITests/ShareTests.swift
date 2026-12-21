@@ -17,7 +17,8 @@ final class ShareTests: XCTestCase {
     func testShareAPhotoFromPhotos() throws {
         // The app once, signed in to the mock portal: a debug build keeps both in the app group for its extensions.
         let before = try sentNow().count
-        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        // The photo takes 4 seconds to read, so the composer opens before it is there (issue 30).
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock", "-shareDelay", "4"]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
@@ -49,6 +50,13 @@ final class ShareTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the composer shows")
         field.tap()
         field.typeText("share test")
+        // While the photo is still being read, the composer says so and 傳送 waits: words alone never go first.
+        XCTAssertTrue(photos.descendants(matching: .any)["正在讀取分享的內容"].exists, "the composer shows it is reading")
+        XCTAssertFalse(photos.buttons["傳送"].isEnabled, "傳送 waits for the photo")
+        shot("76-share-reading")
+        let thumb = photos.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "圖片")).firstMatch
+        XCTAssertTrue(thumb.waitForExistence(timeout: 15), "the photo shows once read")
+        XCTAssertTrue(photos.buttons["傳送"].isEnabled)
         shot("75-share-compose")
         photos.buttons["傳送"].tap()
 

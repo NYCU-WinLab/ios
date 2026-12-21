@@ -21,6 +21,11 @@ nonisolated enum Shared: Identifiable, Sendable {
     /// read as they are, and a picture over the limit is sent as a JPEG of at most 2048 px.
     @MainActor
     static func load(_ providers: [NSItemProvider]) async -> [Shared] {
+        #if DEBUG
+        if let given = DebugLaunch.value("shareDelay"), let seconds = Double(given) {
+            try? await Task.sleep(for: .seconds(seconds))
+        }
+        #endif
         var out: [Shared] = []
         for provider in providers {
             if let item = await one(provider) { out.append(item) }
