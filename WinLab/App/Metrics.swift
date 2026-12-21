@@ -56,9 +56,26 @@ enum Metrics {
     /// Your own camera in the corner of a call.
     static let selfViewWidth: CGFloat = 110
     static let selfViewHeight: CGFloat = 160
+    /// The member's picture at the top of the Me tab.
+    static let profileAvatar: CGFloat = 56
+    /// Between a tab's large title and its first section, the same on every tab. Moves to WinLabUI's tokens
+    /// (NYCU-WinLab/ui#183) once the app uses that package.
+    static let belowTitle: CGFloat = Space.small
+    /// A tab's symbol: icons only, large enough to fill the tab.
+    static let tabIcon: CGFloat = 26
+    /// How long the door button is held before the door opens, and how long it rests after a try.
+    static let doorHold: Double = 1
+    static let doorRest: Duration = .seconds(5)
+    /// The door button on the Today tab.
+    static let doorButton: CGFloat = 56
 }
 
 extension View {
+    /// The room under a tab's large title (Metrics.belowTitle), on top of what the list already leaves.
+    func belowLargeTitle() -> some View {
+        contentMargins(.top, Metrics.belowTitle, for: .scrollContent)
+    }
+
     /// Grows what a small control answers to, around it, so a finger finds it
     /// (HIG: 44 pt) while the layout keeps its size.
     func tapTarget(_ grow: CGFloat = Space.small) -> some View {

@@ -183,4 +183,6 @@ struct MessagePage: Decodable {
 struct Me: Decodable {
     let id: String
     let name: String
+    let email: String?
+    let username: String?
 }
