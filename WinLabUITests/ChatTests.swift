@@ -171,7 +171,8 @@ final class ChatTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the file card shows")
         sleep(1)
         menu.tap()
-        let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "完成"])).firstMatch
+        // Quick Look's close button: a cross on iOS 26 (Close), Done before it.
+        let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "關閉", "Done", "完成"])).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 15), "Quick Look opens the downloaded file")
         let share = app.buttons.matching(NSPredicate(format: "label IN %@", ["Share", "分享"])).firstMatch
         XCTAssertTrue(share.exists, "Quick Look offers its share button (Save to Files)")

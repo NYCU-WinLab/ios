@@ -72,7 +72,7 @@ LONG = "10000000-0000-4000-8000-000000000010"
 SENIOR = person("00000000-0000-4000-8000-000000000006", "測試學長")
 CHANNELS = [
     channel(RICH, "public", "聚餐", 1, unread=4),
-    channel(LONG, "dm", SENIOR["display_name"], 600, peer=SENIOR),
+    {**channel(LONG, "dm", SENIOR["display_name"], 600, peer=SENIOR), "last_seq": 3, "last_read_seq": 3},
     channel("10000000-0000-4000-8000-000000000001", "dm", PEOPLE[0]["display_name"], 3, unread=2, peer=PEOPLE[0]),
     channel("10000000-0000-4000-8000-000000000002", "public", "實驗討論", 8, unread=5),
     channel("10000000-0000-4000-8000-000000000003", "dm", PEOPLE[1]["display_name"], 25, peer=PEOPLE[1]),
@@ -246,8 +246,7 @@ def run(name, body):
     if name == "mark_channel_read":
         c = next(c for c in CHANNELS if c["id"] == body["channel_id"])
         c["last_read_seq"] = max(c["last_read_seq"], body.get("seq", 0))
-        newest = messages_of(c["id"])[-1]["seq"]
-        c["unread"] = 0 if c["last_read_seq"] >= newest else max(0, c["last_seq"] - c["last_read_seq"])
+        c["unread"] = max(0, c["last_seq"] - c["last_read_seq"])
         return {"ok": True}
     if name == "list_channels":
         return {"channels": CHANNELS, "browse": [], "self_dm": None, "stanny_dm": None,

@@ -515,11 +515,12 @@ struct ConversationScreen: View {
                                     .background(Color("Brand"), in: .circle)
                             }
                             .buttonStyle(.plain)
+                            // Named before the inset, so its frame is the circle's (ComposerTests reads it).
+                            .accessibilityLabel("傳送")
+                            .accessibilityIdentifier("send")
                             .padding(sendInset)
                             .tapTarget(Space.tight)
                             .transition(.scale.combined(with: .opacity))
-                            .accessibilityLabel("傳送")
-                            .accessibilityIdentifier("send")
                         }
                     }
                     .padding(.trailing, ready ? 0 : Space.medium)
