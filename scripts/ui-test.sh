@@ -18,23 +18,17 @@ xcodegen generate -q
 xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
   CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
 status=0
-for appearance in ${APPEARANCES:-light}; do  # DIAG: light only
+for appearance in ${APPEARANCES:-light dark}; do
   out=build/shots/$appearance
   rm -rf "$out" "build/$appearance.xcresult" && mkdir -p "$out"
   xcrun simctl ui "$SIM" appearance "$appearance"
   xcrun simctl uninstall "$SIM" tw.winlab.app 2>/dev/null || true
   xcrun simctl io "$SIM" recordVideo --force "$out/run.mov" &
   video=$!
-  # DIAG: stacks of the app every 20 s, to see what holds the main thread (removed before merging).
-  ( set +e; n=0; while sleep 20; do n=$((n+1)); pid=$(pgrep -x WinLab | head -1)
-      ps -axo pid,comm | grep -i winlab > "$out/ps-$n.txt"
-      if [ -n "$pid" ]; then sample "$pid" 3 -mayDie -file "$out/sample-$n.txt" >/dev/null 2>&1; fi; done ) &
-  sampler=$!
   sleep 2
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
     -resultBundlePath "build/$appearance.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building -quiet || status=1
   kill -INT $video && wait $video || true
-  kill $sampler 2>/dev/null || true
   # -quiet hides why a test failed: print each failure.
   xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '
 import json, sys
