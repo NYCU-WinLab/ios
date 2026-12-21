@@ -19,6 +19,7 @@ final class ConversationModel {
     var atBottom = true
     /// The lowest message in sight while scrolling: read only when the scroll stops, so it redraws nothing.
     @ObservationIgnored var lowestInSight: String?
+    @ObservationIgnored private var loadingOlder = false
     private var lastRead = 0
 
     /// A message on its way: shown under the timeline until the portal returns it, or with a retry when it failed.
@@ -56,13 +57,19 @@ final class ConversationModel {
         }
     }
 
-    func loadOlder(_ portal: Portal) async {
-        guard hasOlder, let first = messages.first else { return }
+    /// Reads the page before the first message, once at a time; returns the message that was first, for the
+    /// timeline to stay on it.
+    @discardableResult
+    func loadOlder(_ portal: Portal) async -> String? {
+        guard hasOlder, !loadingOlder, let first = messages.first else { return nil }
+        loadingOlder = true
+        defer { loadingOlder = false }
         guard let page = try? await portal.run(
             "list_messages", ["channel_id": channel.id, "before_seq": first.seq, "limit": 50], as: MessagePage.self)
-        else { return }
+        else { return nil }
         hasOlder = page.messages.count >= 50
         messages = page.messages + messages
+        return first.id
     }
 
     private func markRead(_ portal: Portal) async {

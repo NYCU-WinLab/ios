@@ -132,9 +132,7 @@ struct ConversationScreen: View {
             // stay cheap to lay out in full.
             VStack(spacing: 0) {
                 if model.hasOlder && !model.messages.isEmpty {
-                    ProgressView()
-                        .padding(Space.medium)
-                        .task { await model.loadOlder(portal) }
+                    ProgressView().padding(Space.medium)
                 }
                 ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
                     row(message, index: index)
@@ -154,6 +152,16 @@ struct ConversationScreen: View {
             geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.followSlack
         } action: { _, atBottom in
             model.atBottom = atBottom
+        }
+        // Older messages load when the member scrolls near the top, then the timeline stays on what was first.
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentSize.height > geometry.containerSize.height
+                && geometry.visibleRect.minY < geometry.containerSize.height / 2
+        } action: { _, near in
+            guard near else { return }
+            Task {
+                if let first = await model.loadOlder(portal) { position.scrollTo(id: first, anchor: .top) }
+            }
         }
         // Where the member stopped scrolling is where this conversation opens next time.
         .onScrollTargetVisibilityChange(idType: String.self) { visible in
