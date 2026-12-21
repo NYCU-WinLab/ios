@@ -11,6 +11,8 @@ phones = [d for runtime, ds in json.load(sys.stdin)["devices"].items() if "iOS" 
 print(phones[-1]["udid"])')}
 xcrun simctl boot "$SIM" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM" -b >/dev/null
+# Photos reads its sample library on its first launch, which outlasts XCTest's launch timeout: start it once here.
+xcrun simctl launch "$SIM" com.apple.mobileslideshow >/dev/null && sleep 20 && xcrun simctl terminate "$SIM" com.apple.mobileslideshow || true
 SIM=$SIM python3 scripts/mock-portal.py 8765 &
 mock=$!
 trap 'kill $mock 2>/dev/null; xcrun simctl shutdown "$SIM" 2>/dev/null || true' EXIT

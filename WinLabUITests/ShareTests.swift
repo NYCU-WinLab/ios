@@ -22,8 +22,9 @@ final class ShareTests: XCTestCase {
         for label in ["Continue", "Not Now"] where photos.buttons[label].waitForExistence(timeout: 2) {
             photos.buttons[label].tap()
         }
-        let photo = photos.images.firstMatch.exists ? photos.images.firstMatch : photos.cells.firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "Photos shows its sample photos")
+        // A photo of the library grid (the simulator's sample photos).
+        let photo = photos.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 20), "Photos shows its sample photos")
         photo.tap()
         let share = photos.buttons["Share"]
         guard share.waitForExistence(timeout: 10) else { return dump("71-photos") }
