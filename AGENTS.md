@@ -6,7 +6,7 @@
 - **The project file is generated.** Edit `project.yml`, run `xcodegen generate`; `WinLab.xcodeproj`, `Info.plist` and the entitlements file are not committed.
 - **No API of our own.** Every read and write is a portal action (`Portal.run`). When the app needs something the portal lacks, add the action to the portal for the website, the API and MCP alike.
 - **The signing team never goes in the repo.** The scripts read `WINLAB_TEAM`. The APNs key and the App Store Connect key stay in kilo-secrets.
-- **Look follows zyx-tw/app's DESIGN.md**: ZyxUI tokens (`Space`, `Corner`, `Control`), glass controls, bubbles in runs, no hint text.
+- **The conversation looks like Apple's Messages** (issue 13), with WinLab's primary colour (`Brand`) where Messages is green: bubbles in runs with a tail on the last, a small round + and a one-line capsule, the picture and name centred at the top. The website's chat says what exists (kinds of message, sections, rules). Spacing uses the ZyxUI tokens (`Space`, `Corner`, `Control`); no hint text.
 - **UI copy** is Traditional Chinese. It uses no dash and no middle dot.
 
 ## Test against a sandbox portal
