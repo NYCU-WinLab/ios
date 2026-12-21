@@ -11,6 +11,10 @@ struct ConversationScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var model: ConversationModel
     @State private var draft = ""
+    /// The input row's one-line height and the send button's inset, both growing with the reader's text size, so the
+    /// button stays centred (MessageSpacing; checked by ComposerTests).
+    @ScaledMetric(relativeTo: .body) private var inputHeight = Metrics.inputHeight
+    @ScaledMetric(relativeTo: .body) private var sendInset = Metrics.sendInset
     @State private var photos: [PhotosPickerItem] = []
     @State private var images: [UIImage] = []
     @State private var replyTo: Message?
@@ -260,7 +264,7 @@ struct ConversationScreen: View {
                         Text(message.author?.display_name ?? "已離開的成員")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .padding(.leading, Metrics.runAvatar + Space.small + Space.medium)
+                            .padding(.leading, Metrics.runAvatar + Space.small + MessageSpacing.bubbleHorizontal)
                             .accessibilityIdentifier("sender")
                     }
                     HStack(alignment: .bottom, spacing: Space.small) {
@@ -275,10 +279,10 @@ struct ConversationScreen: View {
                     }
                 }
                 .chatSide(side)
-                .padding(.top, firstOfRun && !timed ? Space.small : 0)
+                .padding(.top, firstOfRun && !timed ? MessageSpacing.newRun : 0)
             }
         }
-        .padding(.bottom, Space.hairline)
+        .padding(.bottom, MessageSpacing.inRun)
         .id(message.id)
     }
 
@@ -439,7 +443,7 @@ struct ConversationScreen: View {
                         .labelStyle(.iconOnly)
                         .frame(minWidth: Metrics.tap, minHeight: Metrics.tap)
                 }
-                .padding(.leading, Metrics.inputHeight + Space.small + Space.medium)
+                .padding(.leading, inputHeight + Space.small + Space.medium)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: Space.small) {
@@ -448,9 +452,9 @@ struct ConversationScreen: View {
                     picking = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.body.weight(.medium))
+                        .font(.title3.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: Metrics.inputHeight, height: Metrics.inputHeight)
+                        .frame(width: inputHeight, height: inputHeight)
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
@@ -490,18 +494,19 @@ struct ConversationScreen: View {
                             .focused($typing)
                             .padding(.leading, Space.medium)
                             .padding(.vertical, Space.small)
-                            .frame(minHeight: Metrics.inputHeight)
+                            .frame(minHeight: inputHeight)
                             .accessibilityIdentifier("composer")
                         if ready {
                             Button(action: send) {
                                 Image(systemName: "arrow.up")
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.white)
-                                    .frame(width: Metrics.sendButton, height: Metrics.sendButton)
+                                    // As high as the line less the inset above and below: the same room on 3 sides.
+                                    .frame(width: inputHeight - 2 * sendInset, height: inputHeight - 2 * sendInset)
                                     .background(Color("Brand"), in: .circle)
                             }
                             .buttonStyle(.plain)
-                            .padding(Space.tight)
+                            .padding(sendInset)
                             .tapTarget(Space.tight)
                             .transition(.scale.combined(with: .opacity))
                             .accessibilityLabel("傳送")
@@ -510,12 +515,15 @@ struct ConversationScreen: View {
                     }
                     .padding(.trailing, ready ? 0 : Space.medium)
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("input")
                 .glassEffect(.regular.interactive(),
-                             in: .rect(cornerRadius: Metrics.inputHeight / 2, style: .continuous))
+                             in: .rect(cornerRadius: inputHeight / 2, style: .continuous))
                 .animation(.snappy, value: ready)
             }
         }
-        .padding(.horizontal, Space.medium)
+        // Level with the header's round buttons, as in Messages.
+        .padding(.horizontal, Space.large)
         .padding(.top, Space.small)
         .padding(.bottom, Space.small)
     }

@@ -158,6 +158,24 @@ final class ChatTests: XCTestCase {
         shot("14-read")
     }
 
+    /// Long messages (zyx-tw/app's ParagraphSample word for word, then paragraphs and a numbered list) for how a
+    /// bubble sets its words, against the Kilo app's picture of the same text.
+    func testLongMessages() {
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["實驗討論"].firstMatch.waitForExistence(timeout: 10))
+        app.swipeUp()
+        open("測試學長")
+        XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2)
+        shot("15-long")
+        app.swipeDown()
+        sleep(2)
+        shot("15-long-top")
+    }
+
     /// Opens a conversation from the list by its name, as text or as the row's button.
     private func open(_ name: String) {
         let text = app.staticTexts[name].firstMatch

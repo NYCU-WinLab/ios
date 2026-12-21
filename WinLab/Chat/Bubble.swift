@@ -17,8 +17,8 @@ struct Bubble<Content: View>: View {
             .font(.body)
             .foregroundStyle(side == .mine ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .tint(side == .mine ? .white : Color("Brand"))
-            .padding(.vertical, Metrics.bubbleVertical)
-            .padding(.horizontal, Space.medium)
+            .padding(.vertical, MessageSpacing.bubbleVertical)
+            .padding(.horizontal, MessageSpacing.bubbleHorizontal)
             .background(Self.fill(side), in: round)
             .contentShape(round)
     }
