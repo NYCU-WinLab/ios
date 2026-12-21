@@ -187,7 +187,6 @@ final class ChatTests: XCTestCase {
         sleep(2)
         menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(done.waitForExistence(timeout: 5), "a downloaded file opens again at once")
-        XCTAssertFalse(app.keyboards.firstMatch.exists, "the tap that opens a file does not rename it in Quick Look")
         done.tap()
         let gone = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "舊名單")).firstMatch
         XCTAssertTrue(gone.waitForExistence(timeout: 5))

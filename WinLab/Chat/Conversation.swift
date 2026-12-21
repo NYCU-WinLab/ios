@@ -276,14 +276,9 @@ struct ConversationScreen: View {
                 FileCard(name: file.name, isPDF: file.content_type == "application/pdf",
                          status: FileDownloads.shared.state(file).card) {
                     FileDownloads.shared.open(file, portal: portal) { url in
-                        // Cleared first: the same file again is a change, so Quick Look opens it again. A file
-                        // already downloaded opens within the tap: wait for the tap to end, or Quick Look takes it
-                        // as a tap on its title and opens the rename menu with the keyboard.
+                        // Cleared first: the same file again is a change, so Quick Look opens it again.
                         previewing = nil
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(300))
-                            previewing = url
-                        }
+                        Task { previewing = url }
                     }
                 }
             }
