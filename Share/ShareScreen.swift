@@ -11,7 +11,7 @@ struct ShareScreen: View {
 
     @State private var portal = Portal(auth: Auth())
     @State private var channels: [Channel]?
-    @State private var items: [Shared] = []
+    @State private var items: [Shared]?
     @State private var failed: String?
     @State private var query = ""
 
@@ -100,17 +100,21 @@ struct ShareRow: View {
 struct ShareCompose: View {
     @Environment(Portal.self) private var portal
     let channel: Channel
-    let items: [Shared]
+    /// nil while the shared items are still being read.
+    let items: [Shared]?
     let done: () -> Void
 
     @State private var text = ""
     @State private var sending = false
     @State private var failed: String?
 
-    private var files: [Shared] { items.filter { if case .file = $0 { true } else { false } } }
+    private var files: [Shared] { (items ?? []).filter { if case .file = $0 { true } else { false } } }
 
     var body: some View {
         Form {
+            if items == nil {
+                Section { ProgressView().frame(maxWidth: .infinity) }
+            }
             if !files.isEmpty {
                 Section {
                     ScrollView(.horizontal) {
@@ -135,18 +139,21 @@ struct ShareCompose: View {
             ToolbarItem(placement: .confirmationAction) {
                 if sending { ProgressView() } else {
                     Button("傳送") { Task { await send() } }
-                        .disabled(files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(items == nil || files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .onAppear {
-            if text.isEmpty {
-                text = items.compactMap { if case .words(let words) = $0 { words } else { nil } }.joined(separator: "\n")
-            }
-        }
+        .onAppear(perform: fillWords)
+        .onChange(of: items == nil) { fillWords() }
         .alert(failed ?? "", isPresented: Binding(get: { failed != nil }, set: { _ in failed = nil })) {
             Button("好") {}
         }
+    }
+
+    /// Copy the shared text or link into the field once the items are read, unless the member already typed.
+    private func fillWords() {
+        guard let items, text.isEmpty else { return }
+        text = items.compactMap { if case .words(let words) = $0 { words } else { nil } }.joined(separator: "\n")
     }
 
     private func send() async {
