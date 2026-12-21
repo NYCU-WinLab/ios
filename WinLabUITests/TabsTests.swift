@@ -33,13 +33,12 @@ final class TabsTests: XCTestCase {
         // The door: a tap only asks. Cancel opens nothing; the dialog's button opens it once.
         let door = app.buttons["door"]
         door.tap()
-        let confirm = app.buttons["開門"].firstMatch
+        let confirm = app.alerts.buttons["開門"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the door asks first")
         sleep(1)
         shot("21-door-ask")
-        // iOS 26 shows the question as a popover with no cancel button: a tap outside it cancels.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "a tap outside closes the question")
+        app.alerts.buttons["取消"].tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "取消 closes the question")
         XCTAssertEqual(doorOpenings(), 0, "cancel does not open the door")
         door.tap()
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -117,9 +116,12 @@ final class TabsTests: XCTestCase {
         sleep(1)
         shot("11-conversation")
         XCTAssertFalse(today.exists && today.isHittable, "no tab bar in a conversation")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5), "back to the list")
+        // The conversation draws its own back button (with the unread count).
+        let back = app.buttons["back"]
+        if back.exists { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(app.staticTexts["論文讀書會"].waitForExistence(timeout: 5), "back to the list")
         sleep(1)
+        shot("12-back")
         XCTAssertTrue(today.isHittable, "the tab bar comes back on the list")
     }
 

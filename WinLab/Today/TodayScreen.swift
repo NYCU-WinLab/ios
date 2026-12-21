@@ -109,9 +109,10 @@ struct TodayScreen: View {
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .accessibilityIdentifier("door")
-        .confirmationDialog("打開實驗室的門？", isPresented: $asking, titleVisibility: .visible) {
-            Button("開門") { openDoor() }
+        // An alert, not a popover: it centres the question and always shows 取消 beside 開門.
+        .alert("打開實驗室的門？", isPresented: $asking) {
             Button("取消", role: .cancel) {}
+            Button("開門") { openDoor() }
         }
     }
 
