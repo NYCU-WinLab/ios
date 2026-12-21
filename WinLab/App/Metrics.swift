@@ -34,9 +34,6 @@ enum Metrics {
     static let bubbleText: CGFloat = 520
     /// The smallest width of a conversation's unread count.
     static let unreadCount: CGFloat = 22
-    /// The tail of the last bubble of a run.
-    static let tailWidth: CGFloat = 17
-    static let tailHeight: CGFloat = 16
     /// The send button inside the capsule.
     static let sendButton: CGFloat = 28
     /// The capsule grows to this many lines, then scrolls.

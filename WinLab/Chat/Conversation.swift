@@ -252,7 +252,7 @@ struct ConversationScreen: View {
                         Text(message.author?.display_name ?? "已離開的成員")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .padding(.leading, Metrics.runAvatar + Space.small + Space.medium + BubbleShape.tailRoom)
+                            .padding(.leading, Metrics.runAvatar + Space.small + Space.medium)
                             .accessibilityIdentifier("sender")
                     }
                     HStack(alignment: .bottom, spacing: Space.small) {
@@ -263,7 +263,7 @@ struct ConversationScreen: View {
                                 Color.clear.frame(width: Metrics.runAvatar, height: 1)
                             }
                         }
-                        content(message, side: side, tail: lastOfRun)
+                        content(message, side: side)
                     }
                 }
                 .chatSide(side)
@@ -276,7 +276,7 @@ struct ConversationScreen: View {
 
     /// One message in the bubble column: its words in a bubble (or the card its kind draws), then its pictures,
     /// maps, cards and files, then how people reacted.
-    private func content(_ message: Message, side: Side, tail: Bool) -> some View {
+    private func content(_ message: Message, side: Side) -> some View {
         let web = webAddress(portal, channel: model.channel.id, seq: message.seq)
         let pictures = message.attachments.filter(\.isImage)
         let files = message.attachments.filter { !$0.isImage }
@@ -284,20 +284,20 @@ struct ConversationScreen: View {
         let refs = message.deleted ? [] : message.refs ?? []
         return VStack(alignment: side == .mine ? .trailing : .leading, spacing: Space.tight) {
             if message.deleted {
-                Bubble(side: side, tail: tail) { Text("已刪除的訊息").italic().opacity(0.7) }
+                Bubble(side: side) { Text("已刪除的訊息").italic().opacity(0.7) }
             } else if let notice = message.announcement {
                 AnnouncementCard(title: message.thread_title, words: message.body, unread: notice.unread)
             } else if let task = message.task {
                 TaskCard(title: message.thread_title ?? message.body, task: task) { openURL(web) }
                 if message.thread_title != nil && !message.body.isEmpty {
-                    words(message, side: side, tail: tail)
+                    words(message, side: side)
                 }
             } else if let poll = message.poll {
                 PollCard(question: message.body, poll: poll) { ids in
                     Task { await model.vote(portal, message, ids) }
                 }
             } else if !message.body.isEmpty || message.reply_to != nil {
-                words(message, side: side, tail: tail && pictures.isEmpty && refs.isEmpty && maps.isEmpty)
+                words(message, side: side)
             } else if pictures.isEmpty && files.isEmpty && refs.isEmpty {
                 // A kind this version does not draw: say so, and open it on the website.
                 Button { openURL(web) } label: {
@@ -331,8 +331,8 @@ struct ConversationScreen: View {
         .contextMenu { menu(message) }
     }
 
-    private func words(_ message: Message, side: Side, tail: Bool) -> some View {
-        Bubble(side: side, tail: tail) {
+    private func words(_ message: Message, side: Side) -> some View {
+        Bubble(side: side) {
             VStack(alignment: .leading, spacing: Space.tight) {
                 if let reply = message.reply_to {
                     HStack(spacing: Space.small) {
