@@ -77,8 +77,10 @@ enum MessageSpacing {
     static let lineSpacing: CGFloat = 6
     /// Between 2 blocks (paragraphs, a paragraph and a list, a quote, code): the room between 2 lines and about 0.7
     /// of a line more, at the reader's text size, so each paragraph reads as one.
+    /// Kilo's Markdown words use this (8, its MarkdownText line spacing) where ours use 6: measured side by side,
+    /// 6 here left paragraphs 2.5 pt closer than Kilo's, so the gap takes Kilo's Markdown value.
     static var blockGap: CGFloat {
-        lineSpacing + (UIFont.preferredFont(forTextStyle: .body).pointSize * 1.25 * 0.7).rounded()
+        8 + (UIFont.preferredFont(forTextStyle: .body).pointSize * 1.25 * 0.7).rounded()
     }
     /// Between 2 items of one list: one list reads as one block.
     static let itemGap: CGFloat = Space.small
