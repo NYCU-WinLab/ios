@@ -22,13 +22,14 @@ struct ConversationScreen: View {
 
     /// Where the timeline opens: the newest message, or where the member left this conversation before.
     @State private var position: ScrollPosition
+    /// Where the member left this conversation, until the timeline has rows to go back to; hidden till then.
+    @State private var restoreID: String?
 
     init(channel: Channel) {
         let model = Conversations.shared.model(for: channel)
         _model = State(initialValue: model)
-        var position = ScrollPosition(idType: String.self, edge: .bottom)
-        if let id = model.readingAt { position.scrollTo(id: id, anchor: .bottom) }
-        _position = State(initialValue: position)
+        _position = State(initialValue: ScrollPosition(idType: String.self, edge: .bottom))
+        _restoreID = State(initialValue: model.readingAt)
     }
 
     var body: some View {
@@ -127,7 +128,6 @@ struct ConversationScreen: View {
     // MARK: Timeline
 
     private var timeline: some View {
-        ScrollViewReader { reader in
         ScrollView {
             // A plain stack: a lazy one re-estimated its rows forever while scrolling up (sampled on CI). Pages of 50
             // stay cheap to lay out in full.
@@ -147,10 +147,6 @@ struct ConversationScreen: View {
         // scrolling to the bottom edge never shifts it sideways.
         .contentMargins(.horizontal, Space.medium, for: .scrollContent)
         .scrollPosition($position, anchor: .bottom)
-        // The place set in init is not kept by a plain stack on its first layout: set it again as it appears.
-        .onAppear {
-            if let id = model.readingAt { reader.scrollTo(id, anchor: .bottom) }
-        }
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
         .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -163,7 +159,7 @@ struct ConversationScreen: View {
             geometry.contentSize.height > geometry.containerSize.height
                 && geometry.visibleRect.minY < geometry.containerSize.height / 2
         } action: { _, near in
-            guard near else { return }
+            guard near, restoreID == nil else { return }
             Task {
                 if let first = await model.loadOlder(portal) { position.scrollTo(id: first, anchor: .top) }
             }
@@ -171,6 +167,10 @@ struct ConversationScreen: View {
         // Where the member stopped scrolling is where this conversation opens next time.
         .onScrollTargetVisibilityChange(idType: String.self) { visible in
             model.lowestInSight = visible.last { $0 != "end" }
+            // An id resolves only once the rows are laid out: go back to the place then, out of sight.
+            guard let id = restoreID, model.lowestInSight != nil else { return }
+            restoreID = nil
+            position.scrollTo(id: id, anchor: .bottom)
         }
         // Only a scroll by the member moves the place kept: the first layout and the app's own scrolls do not.
         .onScrollPhaseChange { old, phase in
@@ -194,8 +194,8 @@ struct ConversationScreen: View {
         // UI tests read where the conversation would open again.
         .accessibilityValue(model.readingAt ?? "newest")
         #endif
+        .opacity(restoreID == nil ? 1 : 0)
         .accessibilityIdentifier("timeline")
-        }
     }
 
     // MARK: Rows
