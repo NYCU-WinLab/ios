@@ -30,15 +30,19 @@ for appearance in light dark; do
     -resultBundlePath "build/$appearance.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building -quiet || status=1
   kill -INT $video && wait $video || true
   xcrun xcresulttool export attachments --path "build/$appearance.xcresult" --output-path "$out" >/dev/null || true
-  # Name each picture after its attachment (0-sign-in.png, 1-list.png, ...).
+  # Keep the screenshots, each named after its attachment (0-sign-in.png, 1-list.png, ...); drop what XCTest adds
+  # on a failure (debug descriptions), whose names a CI artifact cannot hold.
   python3 - "$out" <<'PY'
-import json, os, sys
+import json, os, re, sys
 out = sys.argv[1]
 for test in json.load(open(os.path.join(out, "manifest.json"))):
     for a in test.get("attachments", []):
         name = a.get("suggestedHumanReadableName", "").split("_")[0]
-        if name:
-            os.replace(os.path.join(out, a["exportedFileName"]), os.path.join(out, name + ".png"))
+        path = os.path.join(out, a["exportedFileName"])
+        if re.fullmatch(r"\d+-[a-z-]+", name):
+            os.replace(path, os.path.join(out, name + ".png"))
+        elif os.path.exists(path):
+            os.remove(path)
 PY
 done
 exit $status
