@@ -181,10 +181,6 @@ struct ConversationScreen: View {
             model.readingAt = nil
             withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
         }
-        // The keyboard and the list move together: the newest message stays just above the input.
-        .onChange(of: typing) { _, now in
-            if now && model.atBottom { withAnimation(.snappy) { position.scrollTo(edge: .bottom) } }
-        }
         #if DEBUG
         // UI tests read where the conversation would open again.
         .accessibilityValue(model.readingAt.map { "from end \(Int($0))" } ?? "newest")
@@ -192,8 +188,13 @@ struct ConversationScreen: View {
         // Track the distance from the end, and go back to the kept one as soon as the height is known.
         .onScrollGeometryChange(for: [CGFloat].self) { geometry in
             [geometry.contentSize.height, geometry.containerSize.height, geometry.visibleRect.maxY]
-        } action: { _, now in
+        } action: { old, now in
             let (height, screen, bottom) = (now[0], now[1], now[2])
+            // The keyboard and the list move together: when the screen's room changes at the newest message, the
+            // newest stays just above the input.
+            if screen != old[1], old[0] - old[2] <= Metrics.followSlack, restoring == nil {
+                position.scrollTo(edge: .bottom)
+            }
             model.fromEnd = max(0, height - bottom)
             // Whatever else settles the first layouts, hold the kept place until the timeline shows.
             guard let distance = restoring, height > screen, abs(model.fromEnd - distance) > 20 else { return }
