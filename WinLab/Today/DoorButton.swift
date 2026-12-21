@@ -24,7 +24,7 @@ struct DoorButton: View {
                     .buttonStyle(.plain)
             } else {
                 face
-                    .onLongPressGesture(minimumDuration: Metrics.doorHold, maximumDistance: Metrics.tap) {
+                    .onLongPressGesture(minimumDuration: Metrics.doorHold, maximumDistance: Control.tap) {
                         open()
                     } onPressingChanged: { pressing in
                         guard ready else { return }

@@ -13,7 +13,7 @@ struct MeScreen: View {
             List {
                 Section {
                     HStack(spacing: Space.medium) {
-                        Avatar(person: person, size: Metrics.profileAvatar)
+                        PersonAvatar(person: person, size: Metrics.profileAvatar)
                         VStack(alignment: .leading, spacing: Space.hairline) {
                             Text(portal.me?.name ?? " ").font(.title3.weight(.semibold))
                             if let username = portal.me?.username {

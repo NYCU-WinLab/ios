@@ -108,7 +108,7 @@ struct DishScreen: View {
                 send()
             } label: {
                 Text(sending ? "送出中…" : "點餐 \(price(total))")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: Metrics.tap)
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: Control.tap)
             }
             .buttonStyle(.glassProminent)
             .disabled(!complete || sending)
@@ -175,7 +175,7 @@ struct Stars: View {
                 } label: {
                     Image(systemName: score <= given ? "star.fill" : "star")
                         .foregroundStyle(score <= given ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
-                        .frame(width: Metrics.tap, height: Metrics.tap)
+                        .frame(width: Control.tap, height: Control.tap)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
