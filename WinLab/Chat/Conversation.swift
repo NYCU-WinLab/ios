@@ -128,7 +128,9 @@ struct ConversationScreen: View {
 
     private var timeline: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
+            // A plain stack: a lazy one re-estimated its rows forever while scrolling up (sampled on CI). Pages of 50
+            // stay cheap to lay out in full.
+            VStack(spacing: 0) {
                 if model.hasOlder && !model.messages.isEmpty {
                     ProgressView()
                         .padding(Space.medium)
