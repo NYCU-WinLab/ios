@@ -14,16 +14,24 @@ struct Bubble<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        let shape = BubbleShape(side: side, tail: tail)
+        let round = RoundedRectangle(cornerRadius: BubbleShape.radius, style: .continuous)
         content
             .font(.body)
             .foregroundStyle(side == .mine ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .tint(side == .mine ? .white : Color("Brand"))
             .padding(.vertical, Metrics.bubbleVertical)
-            .padding(.leading, Space.medium + (side == .theirs ? BubbleShape.tailRoom : 0))
-            .padding(.trailing, Space.medium + (side == .mine ? BubbleShape.tailRoom : 0))
-            .background(Self.fill(side), in: shape)
-            .contentShape(shape)
+            .padding(.horizontal, Space.medium)
+            .background(Self.fill(side), in: round)
+            .contentShape(round)
+            // The tail sits in its own room beside the bubble, drawn as a second shape: no path arithmetic per frame.
+            .padding(side == .mine ? .trailing : .leading, BubbleShape.tailRoom)
+            .background(alignment: side == .mine ? .bottomTrailing : .bottomLeading) {
+                if tail {
+                    BubbleShape(side: side)
+                        .fill(Self.fill(side))
+                        .frame(width: BubbleShape.tailRoom + 12, height: 16)
+                }
+            }
     }
 
     static func fill(_ side: Side) -> Color {
@@ -31,34 +39,29 @@ struct Bubble<Content: View>: View {
     }
 }
 
-/// A round bubble, with room on its own side for the tail; the tail curls out of its bottom corner when `tail`.
+/// The tail of Messages, in a box of `tailRoom + 12` by 16 at the bubble's bottom corner: out of the corner and back
+/// under the bubble.
 struct BubbleShape: Shape {
     let side: Side
-    let tail: Bool
     /// The width the tail takes beside the bubble.
     static let tailRoom: CGFloat = 5
-    private static let radius: CGFloat = 18
+    static let radius: CGFloat = 18
 
     func path(in rect: CGRect) -> Path {
-        let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width - Self.tailRoom, height: rect.height)
-        var path = Path(roundedRect: body, cornerRadius: min(Self.radius, rect.height / 2), style: .continuous)
-        if tail {
-            // The tail of Messages: out of the bottom corner and back under the bubble.
-            let w = rect.width, h = rect.height
-            var curl = Path()
-            curl.move(to: CGPoint(x: w - Self.tailRoom - 12, y: h))
-            curl.addCurve(to: CGPoint(x: w, y: h),
-                          control1: CGPoint(x: w - Self.tailRoom - 4, y: h),
-                          control2: CGPoint(x: w - 2, y: h + 0.5))
-            curl.addCurve(to: CGPoint(x: w - Self.tailRoom, y: h - 14),
-                          control1: CGPoint(x: w - Self.tailRoom - 1, y: h - 3),
-                          control2: CGPoint(x: w - Self.tailRoom, y: h - 8))
-            curl.addLine(to: CGPoint(x: w - Self.tailRoom - 12, y: h - 14))
-            curl.closeSubpath()
-            path = path.union(curl)
-        }
-        guard side == .theirs else { return path }
-        return path.applying(CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -rect.width - 2 * rect.minX, y: 0))
+        let w = rect.width, h = rect.height, room = Self.tailRoom
+        var curl = Path()
+        curl.move(to: CGPoint(x: 0, y: 0))
+        curl.addLine(to: CGPoint(x: w - room, y: 0))
+        curl.addCurve(to: CGPoint(x: w, y: h),
+                      control1: CGPoint(x: w - room, y: h - 7),
+                      control2: CGPoint(x: w - room + 1, y: h - 2))
+        curl.addCurve(to: CGPoint(x: 0, y: h),
+                      control1: CGPoint(x: w - 6, y: h + 0.5),
+                      control2: CGPoint(x: w - room - 6, y: h))
+        curl.closeSubpath()
+        let placed = curl.offsetBy(dx: rect.minX, dy: rect.minY)
+        guard side == .theirs else { return placed }
+        return placed.applying(CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -rect.width - 2 * rect.minX, y: 0))
     }
 }
 
