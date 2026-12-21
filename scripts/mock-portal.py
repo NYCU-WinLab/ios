@@ -176,6 +176,11 @@ def messages_of(cid):
 def run(name, body):
     if name == "whoami":
         return {"id": ME["id"], "name": ME["display_name"]}
+    if name == "mark_channel_read":
+        c = next(c for c in CHANNELS if c["id"] == body["channel_id"])
+        c["last_read_seq"] = max(c["last_read_seq"], body.get("seq", 0))
+        c["unread"] = max(0, c["last_seq"] - c["last_read_seq"])
+        return {"ok": True}
     if name == "list_channels":
         return {"channels": CHANNELS, "browse": [], "self_dm": None, "stanny_dm": None,
                 "me": {"kind": "user", "id": ME["id"]}}

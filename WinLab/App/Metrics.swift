@@ -32,6 +32,9 @@ enum Metrics {
     static let inputHeight: CGFloat = 36
     /// The widest a bubble's words run, so long messages wrap at a readable line on a wide screen.
     static let bubbleText: CGFloat = 520
+    /// The dot beside a conversation with messages not read, and the smallest width of its count.
+    static let unreadDot: CGFloat = 10
+    static let unreadCount: CGFloat = 22
     /// The tail of the last bubble of a run.
     static let tailWidth: CGFloat = 17
     static let tailHeight: CGFloat = 16

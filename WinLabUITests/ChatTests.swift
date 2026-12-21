@@ -135,6 +135,27 @@ final class ChatTests: XCTestCase {
         shot("12-photos")
     }
 
+    /// The list shows each conversation's unread count, and a conversation read shows none when the member is back.
+    func testUnread() {
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["實驗討論"].firstMatch.waitForExistence(timeout: 10))
+        let counted = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", "則未讀"))
+        XCTAssertGreaterThan(counted.count, 0, "the list shows unread counts")
+        shot("13-unread")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "實驗討論")).firstMatch
+        open("實驗討論")
+        XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2)
+        back()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        sleep(2)
+        XCTAssertFalse(row.label.contains("則未讀"), "a conversation read shows no count: \(row.label)")
+        shot("14-read")
+    }
+
     /// Opens a conversation from the list by its name, as text or as the row's button.
     private func open(_ name: String) {
         let text = app.staticTexts[name].firstMatch
