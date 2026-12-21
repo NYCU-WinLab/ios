@@ -82,7 +82,7 @@ struct ShareRow: View {
     var body: some View {
         HStack(spacing: Space.medium) {
             if channel.isDM {
-                Avatar(person: channel.peer)
+                PersonAvatar(person: channel.peer)
             } else {
                 Image(systemName: channel.winlab == true ? "megaphone" : channel.kind == "private" ? "lock" : "number")
                     .font(.headline)
