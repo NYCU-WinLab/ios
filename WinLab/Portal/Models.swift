@@ -8,6 +8,8 @@ struct Person: Decodable, Hashable {
     let kind: String?
     let display_name: String
     let note: String?
+    /// The version of their picture (null without one), as the website links /avatars/<id>?v=<avatar>.
+    let avatar: String?
 
     /// The first letter, for the round mark where a picture would be.
     var initial: String { String(display_name.prefix(1)) }
@@ -25,8 +27,16 @@ struct Channel: Decodable, Identifiable, Hashable {
     let last_read_seq: Int
     let notify: String
     let last_at: Date?
+    /// The channel of the whole lab, where announcements are: first among the channels, as on the website.
+    let winlab: Bool?
+    /// Lab announcements not read yet (the WinLab channel only).
+    let announcements: Int?
 
     var isDM: Bool { kind == "dm" }
+    /// Asks for the reader (a direct message, a mention, an announcement): the count is filled, else quiet.
+    var alert: Bool { isDM || mentions + (announcements ?? 0) > 0 }
+    /// The number the list shows, which adds up to the app icon's: none for a channel set to no notifications.
+    var shownUnread: Int { notify == "none" ? 0 : unread }
 }
 
 struct ChannelList: Decodable {

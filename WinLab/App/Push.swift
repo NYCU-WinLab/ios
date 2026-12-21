@@ -68,6 +68,7 @@ final class Push: NSObject {
     }
 
     private func stop() {
+        Conversations.shared.clear()
         device = nil
         registered = nil
         UIApplication.shared.unregisterForRemoteNotifications()

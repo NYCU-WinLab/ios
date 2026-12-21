@@ -60,20 +60,3 @@ extension View {
             .padding(side == .mine ? .leading : .trailing, Space.wide)
     }
 }
-
-/// A person's round mark: the first letter of their name on a tint picked from their id, so a person keeps one color.
-struct Initial: View {
-    let person: Person?
-    var size: CGFloat = Control.field
-
-    var body: some View {
-        let palette: [Color] = [.blue, .green, .orange, .pink, .purple, .teal, .indigo, .brown]
-        let index = abs((person?.id ?? "").unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) }) % palette.count
-        Text(person?.initial ?? "?")
-            .font(size > Control.field ? .title2 : .headline)
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(palette[index].gradient, in: .circle)
-            .accessibilityHidden(true)
-    }
-}

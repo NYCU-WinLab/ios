@@ -10,6 +10,12 @@ final class ConversationModel {
     private(set) var pending: [Pending] = []
     private(set) var hasOlder = true
     private(set) var failed: String?
+    /// The first page came back (or failed): the timeline shows only then, already at its newest message.
+    private(set) var loaded = false
+    /// Where the member is in the timeline, kept while the app runs so coming back opens there.
+    var position = ScrollPosition(edge: .bottom)
+    /// The newest message is in sight: new messages are followed only then, so reading back never jumps.
+    var atBottom = true
     private var lastRead = 0
 
     /// A message on its way: shown under the timeline until the portal returns it, or with a retry when it failed.
@@ -29,14 +35,22 @@ final class ConversationModel {
             let page = try await portal.run(
                 "list_messages", ["channel_id": channel.id, "limit": max(50, min(messages.count, 200))],
                 as: MessagePage.self)
-            withAnimation(.snappy) {
-                let older = messages.filter { $0.seq < (page.messages.first?.seq ?? 0) }
-                messages = older + page.messages
-                if messages.count == page.messages.count { hasOlder = page.messages.count >= 50 }
+            let older = messages.filter { $0.seq < (page.messages.first?.seq ?? 0) }
+            let merged = older + page.messages
+            // The first page appears as it is, with no animation: the timeline opens on it.
+            if loaded {
+                withAnimation(.snappy) { messages = merged }
+            } else {
+                messages = merged
             }
+            if messages.count == page.messages.count { hasOlder = page.messages.count >= 50 }
             failed = nil
+            loaded = true
             await markRead(portal)
-        } catch { failed = error.localizedDescription }
+        } catch {
+            failed = error.localizedDescription
+            loaded = true
+        }
     }
 
     func loadOlder(_ portal: Portal) async {
@@ -101,6 +115,24 @@ final class ConversationModel {
                                ["message_id": message.id, "emoji": emoji])
         await reload(portal)
     }
+}
+
+/// The conversations opened while the app runs, one model per channel: coming back shows the messages at once, where
+/// the member left them, and reads the newest page again behind them.
+@MainActor
+final class Conversations {
+    static let shared = Conversations()
+    private var models: [String: ConversationModel] = [:]
+
+    func model(for channel: Channel) -> ConversationModel {
+        if let model = models[channel.id] { return model }
+        let model = ConversationModel(channel: channel)
+        models[channel.id] = model
+        return model
+    }
+
+    /// Signing out forgets them.
+    func clear() { models = [:] }
 }
 
 extension UIImage {
