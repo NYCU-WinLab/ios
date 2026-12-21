@@ -1,5 +1,5 @@
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 /// The member's channels and direct messages, newest activity first, as on the portal's /chat.
 @Observable
@@ -45,18 +45,14 @@ struct ChannelsScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if !model.rooms.isEmpty {
-                    Section("頻道") {
-                        ForEach(model.rooms) { channel in
-                            NavigationLink(value: channel) { ChannelRow(channel: channel) }
-                        }
+                ChatSection("頻道", isEmpty: model.rooms.isEmpty) {
+                    ForEach(model.rooms) { channel in
+                        NavigationLink(value: channel) { ChannelRow(channel: channel) }
                     }
                 }
-                if !model.dms.isEmpty {
-                    Section("私訊") {
-                        ForEach(model.dms) { channel in
-                            NavigationLink(value: channel) { ChannelRow(channel: channel) }
-                        }
+                ChatSection("私訊", isEmpty: model.dms.isEmpty) {
+                    ForEach(model.dms) { channel in
+                        NavigationLink(value: channel) { ChannelRow(channel: channel) }
                     }
                 }
             }
@@ -83,7 +79,7 @@ struct ChannelsScreen: View {
                     Image("Mascot")
                         .resizable().scaledToFit()
                         .frame(width: Metrics.headerMark, height: Metrics.headerMark)
-                        .foregroundStyle(Color("Brand"))
+                        .foregroundStyle(Color.brand)
                         .accessibilityLabel("WinLab")
                 }
                 .sharedBackgroundVisibility(.hidden)
@@ -108,42 +104,14 @@ struct ChannelRow: View {
     let channel: Channel
 
     var body: some View {
-        HStack(spacing: Space.medium) {
+        // Bold name: messages not read, or an announcement not opened yet.
+        ChatListRow(name: channel.name, time: channel.last_at, unread: channel.shownUnread,
+                    bold: channel.shownUnread > 0 || (channel.announcements ?? 0) > 0) {
             if channel.isDM {
-                Avatar(person: channel.peer)
+                PersonAvatar(person: channel.peer)
             } else {
-                Image(systemName: channel.winlab == true ? "megaphone" : channel.kind == "private" ? "lock" : "number")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                    .frame(width: Control.field, height: Control.field)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: Space.hairline) {
-                Text(channel.name)
-                    .font(.body.weight(unread ? .semibold : .regular))
-                    .lineLimit(1)
-                if let at = channel.last_at {
-                    Text(at, format: .relative(presentation: .named))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 0)
-            if channel.shownUnread > 0 {
-                // The count of messages not read, in WinLab's primary colour.
-                Text(channel.shownUnread, format: .number)
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Space.small)
-                    .padding(.vertical, Space.hairline)
-                    .frame(minWidth: Metrics.unreadCount)
-                    .background(Color("Brand"), in: .capsule)
-                    .accessibilityLabel("\(channel.shownUnread) 則未讀")
+                ListSymbol(systemImage: channel.winlab == true ? "megaphone" : channel.kind == "private" ? "lock" : "number")
             }
         }
-        .padding(.vertical, Space.tight)
     }
-
-    /// Bold name: messages not read, or an announcement not opened yet.
-    private var unread: Bool { channel.shownUnread > 0 || (channel.announcements ?? 0) > 0 }
 }

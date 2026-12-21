@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WinLabUI
 
 /// The app's four places, in the system tab bar: chat, today in the lab, the lab's cloud and the member's account.
 /// The chat list loads here, so its unread count can sit on the tab and on the app icon from any tab.
@@ -28,7 +29,7 @@ struct MainTabs: View {
             } label: { icon("我", "person.crop.circle", .me) }
         }
         // WinLab's colour where the system would use blue: the chosen tab, plain buttons, links.
-        .tint(Color("Brand"))
+        .appTabs()
         .task { await chats.load(portal) }
         .task {
             for await change in portal.changes() {

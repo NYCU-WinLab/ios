@@ -1,6 +1,6 @@
 import QuickLook
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 // The parts of the portal's cloud actions the app shows (portal contract/actions.json).
 
@@ -153,7 +153,7 @@ struct EntryLink: View {
         HStack(spacing: Space.medium) {
             Image(systemName: entry.isFolder ? "folder.fill" : Self.symbol(entry.name))
                 .font(.title3)
-                .foregroundStyle(entry.isFolder ? AnyShapeStyle(Color("Brand")) : AnyShapeStyle(.secondary))
+                .foregroundStyle(entry.isFolder ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                 .frame(width: Control.icon)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.hairline) {

@@ -1,6 +1,6 @@
 import LiveKit
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 /// The call the member is in, full screen: the other people's video (or their names), the member's own camera in a
 /// corner, and the three controls.

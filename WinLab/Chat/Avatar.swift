@@ -1,33 +1,19 @@
 import SwiftUI
 import UIKit
-import ZyxUI
+import WinLabUI
 
-/// A member's or an agent's round picture, as the portal's Avatar shows it: their picture when they have one, else
-/// the first letter of their name in the muted color on the muted fill, the same for everyone.
-struct Avatar: View {
+/// A member's or an agent's round picture (WinLabUI's `Avatar`), loaded from the portal.
+struct PersonAvatar: View {
     @Environment(Portal.self) private var portal
     let person: Person?
     var size: CGFloat = Control.field
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            Circle().fill(.fill.tertiary)
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Text(person?.initial ?? "?")
-                    .font(.system(size: size * 0.4))
-                    .foregroundStyle(.secondary)
+        Avatar(image: image, initial: person?.initial ?? "?", size: size)
+            .task(id: Avatars.key(person)) {
+                image = await Avatars.shared.image(person, portal: portal)
             }
-        }
-        .frame(width: size, height: size)
-        .clipShape(.circle)
-        .overlay { Circle().strokeBorder(.separator, lineWidth: 1 / 3) }
-        .accessibilityHidden(true)
-        .task(id: Avatars.key(person)) {
-            image = await Avatars.shared.image(person, portal: portal)
-        }
     }
 }
 
