@@ -152,7 +152,7 @@ struct TaskCard: View {
 /// A lab announcement: marked as one, its title, then its words; unread ones carry a dot.
 struct AnnouncementCard: View {
     let title: String?
-    let body: String
+    let words: String
     let unread: Bool
 
     var body: some View {
@@ -167,7 +167,7 @@ struct AnnouncementCard: View {
                     }
                 }
                 if let title { Text(title).font(.headline) }
-                if !body.isEmpty { MessageText(text: body) }
+                if !words.isEmpty { MessageText(text: words) }
             }
             .padding(Space.large)
         }

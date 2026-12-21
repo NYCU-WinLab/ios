@@ -257,7 +257,7 @@ struct ConversationScreen: View {
             if message.deleted {
                 Bubble(side: side, tail: tail) { Text("已刪除的訊息").italic().opacity(0.7) }
             } else if let notice = message.announcement {
-                AnnouncementCard(title: message.thread_title, body: message.body, unread: notice.unread)
+                AnnouncementCard(title: message.thread_title, words: message.body, unread: notice.unread)
             } else if let task = message.task {
                 TaskCard(title: message.thread_title ?? message.body, task: task) { openURL(web) }
                 if message.thread_title != nil && !message.body.isEmpty {
