@@ -22,6 +22,9 @@ final class ChatTests: XCTestCase {
     func testChat() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
+        // The app asks once for notifications: answer it so the alert does not cover the screens.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
 
         // The list: 頻道 then 私訊, with pictures.
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))

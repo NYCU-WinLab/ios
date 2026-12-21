@@ -91,6 +91,14 @@ struct ConversationScreen: View {
             geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.followSlack
         } action: { _, atBottom in
             model.atBottom = atBottom
+            if atBottom { model.readingAt = nil }
+        }
+        .onScrollTargetVisibilityChange(idType: String.self) { visible in
+            if !model.atBottom { model.readingAt = visible.last(where: { $0 != "end" }) }
+        }
+        // Back in a conversation read back before: where the member left it, not the newest message.
+        .onAppear {
+            if let id = model.readingAt { model.position.scrollTo(id: id, anchor: .bottom) }
         }
         // A new message follows only when the newest was in sight; one's own message always shows.
         .onChange(of: model.messages.last?.id) { _, _ in
