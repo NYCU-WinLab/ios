@@ -12,7 +12,7 @@ final class TabsTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    /// A fresh mock (nothing ordered, the door never opened) and the app on 聊天.
+    /// A fresh mock (nothing ordered, the door never opened) and the app on the Chat tab.
     private func start() {
         mock("POST", "/test/reset")
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
