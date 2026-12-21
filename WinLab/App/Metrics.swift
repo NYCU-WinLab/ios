@@ -57,9 +57,9 @@ enum Metrics {
     /// Your own camera in the corner of a call.
     static let selfViewWidth: CGFloat = 110
     static let selfViewHeight: CGFloat = 160
-    /// The member's picture at the top of 我.
+    /// The member's picture at the top of the Me tab.
     static let profileAvatar: CGFloat = 56
-    /// The door button on 今天.
+    /// The door button on the Today tab.
     static let doorButton: CGFloat = 56
 }
 

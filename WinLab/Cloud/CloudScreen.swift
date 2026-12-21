@@ -36,7 +36,7 @@ struct Download: Decodable {
     let name: String
 }
 
-/// 雲端: the member's project folders and own files, search across both, and a file opened in Quick Look, whose
+/// Cloud: the member's project folders and own files, search across both, and a file opened in Quick Look, whose
 /// share button saves it to Files or sends it on.
 struct CloudScreen: View {
     @Environment(Portal.self) private var portal

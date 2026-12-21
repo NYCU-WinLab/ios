@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import ZyxUI
 
-/// 我: who is signed in (whoami), their notifications in Settings, signing out and the app's version.
+/// Me: who is signed in (whoami), their notifications in Settings, signing out and the app's version.
 struct MeScreen: View {
     @Environment(Portal.self) private var portal
     @Environment(Push.self) private var push

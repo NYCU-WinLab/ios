@@ -157,7 +157,7 @@ class Refusal(Exception):
     pass
 
 
-# 今天: one open lunch order, today's meetings and the door, in Taipei's today. The member has not ordered yet and
+# Today: one open lunch order, today's meetings and the door, in Taipei's today. The member has not ordered yet and
 # must rate their last bento first, as the portal asks; the door only counts its openings (GET /test/state).
 TAIPEI = timezone(timedelta(hours=8))
 TODAY_DATE = datetime.now(TAIPEI).strftime("%Y-%m-%d")
@@ -240,7 +240,7 @@ TODAY = {
 }
 
 
-# 雲端: two project folders and the member's own files, made-up names only. Every file downloads as one small PDF.
+# Cloud: two project folders and the member's own files, made-up names only. Every file downloads as one small PDF.
 def node(nid, name, kind="file", size=0, days=0, folder=None, owner="測試帳號"):
     return {"id": nid, "name": name, "kind": kind, "size": size, "modified": iso(NOW - timedelta(days=days)),
             "shared": False, "folder": folder, "owner": owner, "match": "name", "excerpt": None}

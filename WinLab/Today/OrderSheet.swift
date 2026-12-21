@@ -1,7 +1,7 @@
 import SwiftUI
 import ZyxUI
 
-/// 點餐: today's menu by category. A dish with options opens them; 點餐 sends one line. The portal refuses an
+/// Order: today's menu by category. A dish with options opens them; Order sends one line. The portal refuses an
 /// order until the last bento is rated, so those dishes come first, with stars.
 struct OrderSheet: View {
     @Environment(Portal.self) private var portal
@@ -67,7 +67,7 @@ struct OrderSheet: View {
     }
 }
 
-/// One dish: every option group (one pick, or several where the group allows), then 點餐.
+/// One dish: every option group (one pick, or several where the group allows), then Order.
 struct DishScreen: View {
     @Environment(Portal.self) private var portal
     let order: BentoOrder
@@ -164,7 +164,7 @@ struct Stars: View {
     @State private var given = 0
 
     var body: some View {
-        HStack(spacing: Space.tight) {
+        HStack(spacing: 0) {
             ForEach(1...5, id: \.self) { score in
                 Button {
                     given = score
@@ -172,6 +172,8 @@ struct Stars: View {
                 } label: {
                     Image(systemName: score <= given ? "star.fill" : "star")
                         .foregroundStyle(score <= given ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
+                        .frame(width: Metrics.tap, height: Metrics.tap)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(score) 顆星")

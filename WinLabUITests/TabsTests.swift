@@ -1,8 +1,8 @@
 import XCTest
 
 /// The four tabs against scripts/mock-portal.py (made-up people only), with screenshots kept as attachments:
-/// 今天 (the door asks first, the rating gate, an order), 雲端 (a project folder, search, a file in Quick Look)
-/// and 我. The mock's door only counts: no test opens a real door.
+/// Today (the door asks first, the rating gate, an order), Cloud (a project folder, search, a file in Quick Look)
+/// and the Me tab. The mock's door only counts: no test opens a real door.
 @MainActor
 final class TabsTests: XCTestCase {
     private let app = XCUIApplication()
@@ -40,7 +40,7 @@ final class TabsTests: XCTestCase {
         XCTAssertTrue(app.buttons["門已打開"].waitForExistence(timeout: 5) || doorOpenings() == 1)
         XCTAssertEqual(doorOpenings(), 1, "the dialog's button opens it once")
 
-        // 點餐: the last bento is rated first, then a dish with its options.
+        // Order: the last bento is rated first, then a dish with its options.
         app.buttons["order"].tap()
         XCTAssertTrue(app.staticTexts["先評分上次的便當"].waitForExistence(timeout: 5), "the rating gate")
         sleep(1)

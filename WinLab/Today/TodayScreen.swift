@@ -1,7 +1,7 @@
 import SwiftUI
 import ZyxUI
 
-/// What 今天 reads: today's lunch order, today's meetings, whether the door answers, and who the member is.
+/// What Today reads: today's lunch order, today's meetings, whether the door answers, and who the member is.
 @Observable
 final class TodayModel {
     private(set) var order: BentoOrder?
@@ -45,7 +45,7 @@ final class TodayModel {
     }
 }
 
-/// 今天: open the door, today's bento (order, or see what I ordered) and today's meetings. One screen, no sub-menus.
+/// Today: open the door, today's bento (order, or see what I ordered) and today's meetings. One screen, no sub-menus.
 struct TodayScreen: View {
     @Environment(Portal.self) private var portal
     @State private var model = TodayModel()

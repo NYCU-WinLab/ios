@@ -1,6 +1,6 @@
 import Foundation
 
-// The parts of the portal's bento, meeting and door actions 今天 shows (portal contract/actions.json).
+// The parts of the portal's bento, meeting and door actions Today shows (portal contract/actions.json).
 
 struct BentoOrderList: Decodable {
     struct Order: Decodable, Identifiable {
