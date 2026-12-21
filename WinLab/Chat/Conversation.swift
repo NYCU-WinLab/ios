@@ -585,7 +585,7 @@ struct ConversationDetails: View {
             ConversationPicture(channel: channel, size: Metrics.signInMark * 0.6)
             Text(channel.name).font(.title2.weight(.semibold))
             if let topic = channel.topic, !topic.isEmpty {
-                Text(topic).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(topic).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: Metrics.bubbleText)
             }
             Button("在網頁上開啟", systemImage: "safari") {
                 openURL(portal.base.appending(path: "chat/\(channel.id)"))
