@@ -18,7 +18,7 @@ xcodegen generate -q
 xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
   CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
 status=0
-for appearance in ${APPEARANCES:-light dark}; do
+for appearance in ${APPEARANCES:-light}; do  # DIAG: light only
   out=build/shots/$appearance
   rm -rf "$out" "build/$appearance.xcresult" && mkdir -p "$out"
   xcrun simctl ui "$SIM" appearance "$appearance"
@@ -26,7 +26,7 @@ for appearance in ${APPEARANCES:-light dark}; do
   xcrun simctl io "$SIM" recordVideo --force "$out/run.mov" &
   video=$!
   # DIAG: stacks of the app every 20 s, to see what holds the main thread (removed before merging).
-  ( n=0; while sleep 20; do n=$((n+1)); pid=$(pgrep -f "WinLab.app/WinLab$" | head -1)
+  ( n=0; while sleep 20; do n=$((n+1)); pid=$(pgrep -x WinLab | head -1)
       [ -n "$pid" ] && sample "$pid" 2 -mayDie > "$out/sample-$n.txt" 2>/dev/null; done ) &
   sampler=$!
   sleep 2
