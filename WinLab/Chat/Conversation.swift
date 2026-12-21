@@ -47,6 +47,8 @@ struct ConversationScreen: View {
             composer
         }
         .navigationBarBackButtonHidden()
+        // No bar behind the header: the messages run under it and fade, as in Messages.
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         // Drawn by the centred picture and pill; the title still names the screen for VoiceOver and the tests.
         .navigationTitle(model.channel.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -84,7 +86,7 @@ struct ConversationScreen: View {
     // MARK: Header
 
     /// As in Messages: a back button that carries the unread count, the conversation's picture centred with its
-    /// name in a small pill under it (a tap shows details), the call button at the right.
+    /// name in a pill over its bottom edge (a tap shows details), the call button at the right.
     @ToolbarContentBuilder private var header: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button { dismiss() } label: {
@@ -100,15 +102,16 @@ struct ConversationScreen: View {
         }
         ToolbarItem(placement: .principal) {
             Button { details = true } label: {
-                VStack(spacing: Space.hairline) {
+                // The name's pill sits over the bottom of the picture, as in Messages.
+                VStack(spacing: -Metrics.headerOverlap) {
                     ConversationPicture(channel: model.channel, size: Metrics.headerAvatar)
-                    HStack(spacing: Space.hairline) {
+                    HStack(spacing: Space.tight) {
                         Text(model.channel.name).lineLimit(1)
                         Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.secondary)
                     }
-                    .font(.caption2.weight(.medium))
-                    .padding(.horizontal, Space.small)
-                    .padding(.vertical, Space.hairline)
+                    .font(.headline)
+                    .padding(.horizontal, Space.medium)
+                    .padding(.vertical, Space.tight)
                     .glassEffect(.regular, in: .capsule)
                 }
             }
@@ -151,6 +154,7 @@ struct ConversationScreen: View {
         // Margins of the scroll content, not padding around it: the content stays as wide as the screen, so
         // scrolling to the bottom edge never shifts it sideways.
         .contentMargins(.horizontal, Space.medium, for: .scrollContent)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollPosition($position, anchor: .bottom)
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
