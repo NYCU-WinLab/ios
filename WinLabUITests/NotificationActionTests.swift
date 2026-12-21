@@ -58,7 +58,8 @@ final class NotificationActionTests: XCTestCase {
         let banner = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 20), "\(text): the banner shows")
-        // The service extension made it a communication notification: the sender's name is on it.
+        // The service extension read the sender (chat.author): their name is on it. The picture needs the
+        // communication entitlement of a signed build, so it is checked on a phone.
         XCTAssertTrue(banner.label.contains("王小明"), "\(text): the sender shows, not only the app: \(banner.label)")
         shot("79-banner")
         banner.press(forDuration: 1.2)

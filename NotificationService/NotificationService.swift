@@ -65,7 +65,12 @@ enum Sender {
         let interaction = INInteraction(intent: intent, response: nil)
         interaction.direction = .incoming
         try? await interaction.donate()
-        return try? content.updating(from: intent)
+        if let updated = try? content.updating(from: intent) { return updated }
+        // Without the communication entitlement (a simulator build signed to run locally) iOS refuses the update:
+        // the sender's name still leads, as the portal's own title does.
+        let plain = content.mutableCopy() as! UNMutableNotificationContent
+        plain.title = group.map { "\(name)，#\($0)" } ?? name
+        return plain
     }
 
     /// The sender's small picture (get_member_avatar or get_agent_avatar), with the member's own token.
