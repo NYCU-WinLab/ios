@@ -26,6 +26,8 @@ struct MainTabs: View {
                 MeScreen()
             }
         }
+        // WinLab's colour where the system would use blue: the chosen tab, plain buttons, links.
+        .tint(Color("Brand"))
         .task { await chats.load(portal) }
         .task {
             for await change in portal.changes() {

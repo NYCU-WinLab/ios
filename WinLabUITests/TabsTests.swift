@@ -59,8 +59,9 @@ final class TabsTests: XCTestCase {
         sleep(1)
         shot("23-menu")
         dish.tap()
-        app.buttons["正常"].firstMatch.tap()
-        app.buttons["加蛋"].firstMatch.tap()
+        // An option's button reads its label and any extra price ("加蛋, +10").
+        option("正常").tap()
+        option("加蛋").tap()
         sleep(1)
         shot("24-dish")
         app.buttons["place-order"].tap()
@@ -123,6 +124,10 @@ final class TabsTests: XCTestCase {
         sleep(1)
         shot("12-back")
         XCTAssertTrue(today.isHittable, "the tab bar comes back on the list")
+    }
+
+    private func option(_ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
     private func tab(_ name: String) {
