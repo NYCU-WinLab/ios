@@ -114,6 +114,8 @@ struct ConversationScreen: View {
                     .padding(.vertical, Space.tight)
                     .glassEffect(.regular, in: .capsule)
                 }
+                // Lower than the bar's middle, clear of the status bar, level with Messages'.
+                .offset(y: Metrics.headerDrop)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.channel.name)
@@ -155,6 +157,8 @@ struct ConversationScreen: View {
         // scrolling to the bottom edge never shifts it sideways.
         .contentMargins(.horizontal, Space.medium, for: .scrollContent)
         .scrollEdgeEffectStyle(.soft, for: .top)
+        // The header's picture and name hang below the bar: the oldest message starts clear of them.
+        .contentMargins(.top, Metrics.headerDrop + Metrics.headerOverlap + Space.medium, for: .scrollContent)
         .scrollPosition($position, anchor: .bottom)
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }

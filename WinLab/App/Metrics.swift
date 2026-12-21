@@ -42,6 +42,8 @@ enum Metrics {
     static let headerAvatar: CGFloat = 56
     /// How far the name's pill rises over the bottom of the header picture.
     static let headerOverlap: CGFloat = 10
+    /// How far the header's picture sits below the middle of the bar.
+    static let headerDrop: CGFloat = 16
     /// The photo library sheet that opens in place of the keyboard.
     static let pickerHeight: CGFloat = 340
     /// How near the end of the timeline still counts as reading the newest message.
