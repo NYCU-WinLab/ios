@@ -461,6 +461,8 @@ struct ConversationScreen: View {
                                                 Image(systemName: "xmark.circle.fill")
                                                     .symbolRenderingMode(.palette)
                                                     .foregroundStyle(.white, .black.opacity(0.6))
+                                                    // About 20 pt drawn, 44 pt to the finger.
+                                                    .tapTarget(Space.medium)
                                             }
                                             .buttonStyle(.plain)
                                             .padding(Space.tight)
