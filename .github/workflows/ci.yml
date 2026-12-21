@@ -32,8 +32,6 @@ jobs:
           brew install xcodegen
       - name: UI tests against the mock portal, light and dark
         run: scripts/ui-test.sh
-        env:
-          TEST_ARGS: -only-testing:WinLabUITests/ChatTests/testFilePreview -test-iterations 20
       - name: Screenshots and recordings
         if: always()
         uses: actions/upload-artifact@v4
