@@ -127,6 +127,7 @@ struct ConversationScreen: View {
     // MARK: Timeline
 
     private var timeline: some View {
+        ScrollViewReader { reader in
         ScrollView {
             // A plain stack: a lazy one re-estimated its rows forever while scrolling up (sampled on CI). Pages of 50
             // stay cheap to lay out in full.
@@ -148,7 +149,7 @@ struct ConversationScreen: View {
         .scrollPosition($position, anchor: .bottom)
         // The place set in init is not kept by a plain stack on its first layout: set it again as it appears.
         .onAppear {
-            if let id = model.readingAt { position.scrollTo(id: id, anchor: .bottom) }
+            if let id = model.readingAt { reader.scrollTo(id, anchor: .bottom) }
         }
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
@@ -171,8 +172,9 @@ struct ConversationScreen: View {
         .onScrollTargetVisibilityChange(idType: String.self) { visible in
             model.lowestInSight = visible.last { $0 != "end" }
         }
-        .onScrollPhaseChange { _, phase in
-            guard phase == .idle else { return }
+        // Only a scroll by the member moves the place kept: the first layout and the app's own scrolls do not.
+        .onScrollPhaseChange { old, phase in
+            guard phase == .idle, old == .interacting || old == .decelerating else { return }
             model.readingAt = model.atBottom ? nil : model.lowestInSight
         }
         // A new message follows only when the newest was in sight; one's own message always shows.
@@ -193,6 +195,7 @@ struct ConversationScreen: View {
         .accessibilityValue(model.readingAt ?? "newest")
         #endif
         .accessibilityIdentifier("timeline")
+        }
     }
 
     // MARK: Rows
