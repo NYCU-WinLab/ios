@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs the UI tests on one simulator against scripts/mock-portal.py (made-up people only), in light and dark, and
 # exports their screenshots and a screen recording of each run to build/shots/<appearance>/.
-# CI runs it on every pull request; on a Mac: SIM=<udid> scripts/ui-test.sh. APPEARANCES=light runs one.
+# CI runs it on every pull request; on a Mac: SIM=<udid> scripts/ui-test.sh. APPEARANCES=light runs one;
+# TEST_ARGS adds xcodebuild flags, such as -only-testing:WinLabUITests/ChatTests/testFilePreview -test-iterations 20.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SIM=${SIM:-$(xcrun simctl list devices available -j | python3 -c '
@@ -31,7 +32,7 @@ for appearance in ${APPEARANCES:-light dark}; do
   video=$!
   sleep 2
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
-    -resultBundlePath "build/$appearance.xcresult" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test-without-building -quiet || status=1
+    -resultBundlePath "build/$appearance.xcresult" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test-without-building -quiet ${TEST_ARGS:-} || status=1
   kill -INT $video && wait $video || true
   # -quiet hides why a test failed: print each failure.
   xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '

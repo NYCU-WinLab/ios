@@ -181,13 +181,13 @@ final class ChatTests: XCTestCase {
         XCTAssertTrue(share.exists, "Quick Look offers its share button (Save to Files)")
         sleep(1)
         shot("18-file-preview")
-        done.tap()
+        close(done)
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         // Let Quick Look's closing animation end first.
         sleep(2)
         menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(done.waitForExistence(timeout: 5), "a downloaded file opens again at once")
-        done.tap()
+        close(done)
         let gone = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "舊名單")).firstMatch
         XCTAssertTrue(gone.waitForExistence(timeout: 5))
         sleep(1)
@@ -196,6 +196,23 @@ final class ChatTests: XCTestCase {
         XCTAssertTrue(reason.waitForExistence(timeout: 10), "a refused file says why")
         XCTAssertTrue(reason.label.contains("找不到這個檔案"), reason.label)
         shot("19-file-refused")
+    }
+
+    /// Closes Quick Look. Its close button shows at once, but a tap on it does nothing until the preview has loaded,
+    /// which on a busy CI simulator can take 20 seconds; the file card stays in the tree under the preview, and the
+    /// button leaves the tree for a moment when Quick Look rebuilds its bar. So tap again until the button stays gone
+    /// for 2 seconds, for up to a minute.
+    private func close(_ done: XCUIElement) {
+        for _ in 0..<12 {
+            if done.waitForExistence(timeout: 2) { done.tap() }
+            var gone = 0
+            for _ in 0..<3 {
+                sleep(1)
+                gone = done.exists ? 0 : gone + 1
+                if gone == 2 { return }
+            }
+        }
+        XCTFail("Quick Look closes")
     }
 
     /// Long messages (zyx-tw/app's ParagraphSample word for word, then paragraphs and a numbered list) for how a
