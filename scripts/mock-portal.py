@@ -32,6 +32,7 @@ def person(pid, name, kind="member", avatar=None):
 
 
 ME = person("00000000-0000-4000-8000-000000000001", "測試帳號")
+ME_ACCOUNT = {"email": "test@example.com", "username": "test"}
 PEOPLE = [
     person("00000000-0000-4000-8000-000000000002", "王小明", avatar="v1"),
     person("00000000-0000-4000-8000-000000000003", "陳美玲", avatar="v1"),
@@ -156,6 +157,151 @@ class Refusal(Exception):
     pass
 
 
+# Today: one open lunch order, today's meetings and the door, in Taipei's today. The member has not ordered yet and
+# must rate their last bento first, as the portal asks; the door only counts its openings (GET /test/state).
+TAIPEI = timezone(timedelta(hours=8))
+TODAY_DATE = datetime.now(TAIPEI).strftime("%Y-%m-%d")
+ORDER = "70000000-0000-4000-8000-000000000001"
+MENU = [("71000000-0000-4000-8000-000000000001", "飯類", "雞腿飯", 110, 4.5),
+        ("71000000-0000-4000-8000-000000000002", "飯類", "排骨飯", 100, 4.2),
+        ("71000000-0000-4000-8000-000000000003", "飯類", "鯖魚飯", 105, None),
+        ("71000000-0000-4000-8000-000000000004", "麵類", "牛肉麵", 130, 4.0),
+        ("71000000-0000-4000-8000-000000000005", "麵類", "麻醬麵", 60, 3.8)]
+GROUPS = [{"id": "72000000-0000-4000-8000-000000000001", "name": "飯量", "required": True, "multiple": False,
+           "values": [{"id": "72100000-0000-4000-8000-000000000001", "label": "正常", "priceDelta": 0},
+                      {"id": "72100000-0000-4000-8000-000000000002", "label": "少飯", "priceDelta": 0}]},
+          {"id": "72000000-0000-4000-8000-000000000002", "name": "加點", "required": False, "multiple": True,
+           "values": [{"id": "72100000-0000-4000-8000-000000000003", "label": "加蛋", "priceDelta": 10},
+                      {"id": "72100000-0000-4000-8000-000000000004", "label": "加菜", "priceDelta": 15}]}]
+STATE = {"door": 0, "lines": [], "to_rate": True}
+OTHERS = [("王小明", "雞腿飯", 110), ("陳美玲", "排骨飯", 100), ("林大華", "牛肉麵", 130)]
+
+
+def bento_order(_):
+    lines = [{"id": f"73000000-0000-4000-8000-00000000000{i}", "userId": f"other-{i}", "member": who,
+              "menuItemId": None, "name": dish, "options": [], "price": cost, "createdAt": iso(NOW)}
+             for i, (who, dish, cost) in enumerate(OTHERS)] + STATE["lines"]
+    return {"order": {"id": ORDER, "date": TODAY_DATE, "batch": None, "status": "open", "closedAt": None,
+                      "createdAt": iso(NOW), "restaurantId": "r1"},
+            "restaurant": {"id": "r1", "name": "好味便當", "phone": "03-0000000", "mapUrl": None, "menuImage": None},
+            "menu": [{"id": i, "category": c, "name": n, "price": p, "rating": r, "ratings": 3} for i, c, n, p, r in MENU],
+            "optionGroups": GROUPS, "lines": lines, "myRatings": {},
+            "toRate": [{"menuItemId": MENU[1][0], "name": "排骨飯", "orderId": "old", "date": "2026-01-01"}]
+            if STATE["to_rate"] else [],
+            "totals": {"people": len(lines), "dishes": len(lines), "total": sum(l["price"] for l in lines)},
+            "dishes": []}
+
+
+def add_item(body):
+    if STATE["to_rate"]:
+        raise Refusal("請先評分上次的便當")
+    labels = {v["id"]: v for g in GROUPS for v in g["values"]}
+    for item in body["items"]:
+        dish = next(m for m in MENU if m[0] == item["menuItemId"])
+        picked = [labels[i] for i in item.get("optionValueIds", [])]
+        STATE["lines"].append({"id": f"74000000-0000-4000-8000-{len(STATE['lines']):012d}", "userId": ME["id"],
+                               "member": ME["display_name"], "menuItemId": dish[0], "name": dish[2],
+                               "options": [{"group": "", "label": v["label"]} for v in picked],
+                               "price": dish[3] + sum(v["priceDelta"] for v in picked), "createdAt": iso(NOW)})
+    return {"ok": True}
+
+
+def rate(_):
+    STATE["to_rate"] = False
+    return {"ok": True}
+
+
+def meeting(mid, title, start, end, room, by="other", lab=False):
+    return {"id": mid, "title": title, "date": TODAY_DATE, "startTime": start, "endTime": end, "room": room,
+            "online": room is None, "externalUrl": None, "status": "booked", "meetingPrefix": None, "agenda": None,
+            "groupName": None, "attendees": [], "seriesId": None, "seriesDate": None,
+            "labMeetingId": "lab" if lab else None, "requestedBy": by, "requestedByName": "", "cancelledAt": None,
+            "meeting": None}
+
+
+def open_door(_):
+    STATE["door"] += 1
+    return {"opened": True}
+
+
+TODAY = {
+    "list_bento_orders": lambda _: {"orders": [{"id": ORDER, "date": TODAY_DATE, "status": "open", "batch": None,
+                                               "restaurantId": "r1", "restaurant": "好味便當", "people": 3,
+                                               "dishes": 3, "total": 340}]},
+    "get_bento_order": bento_order,
+    "add_bento_order_item": add_item,
+    "rate_bento_dish": rate,
+    "list_meetings": lambda _: {"bookings": [
+        meeting("m1", "實驗室週會", "10:00:00", "12:00:00", "B09 會議室", lab=True),
+        meeting("m2", "專題討論", "14:00:00", "15:00:00", "EC 523", by=ME["id"]),
+        meeting("m3", "論文口試演練", "16:30:00", "17:30:00", None)]},
+    "get_door_status": lambda _: {"configured": True, "online": True},
+    "open_door": open_door,
+}
+
+
+# Cloud: two project folders and the member's own files, made-up names only. Every file downloads as one small PDF.
+def node(nid, name, kind="file", size=0, days=0, folder=None, owner="測試帳號"):
+    return {"id": nid, "name": name, "kind": kind, "size": size, "modified": iso(NOW - timedelta(days=days)),
+            "shared": False, "folder": folder, "owner": owner, "match": "name", "excerpt": None}
+
+
+PROJECTS = [("80000000-0000-4000-8000-000000000001", "5G 專題"), ("80000000-0000-4000-8000-000000000002", "邊緣運算")]
+FOLDERS = {
+    None: [node("81000000-0000-4000-8000-000000000001", "論文", "folder", days=1),
+           node("81000000-0000-4000-8000-000000000002", "投影片", "folder", days=3),
+           node("81000000-0000-4000-8000-000000000003", "週報.pdf", size=184320, days=0),
+           node("81000000-0000-4000-8000-000000000004", "實驗數據.xlsx", size=52800, days=2),
+           node("81000000-0000-4000-8000-000000000005", "合照.jpg", size=2400000, days=9)],
+    "81000000-0000-4000-8000-000000000001": [node("82000000-0000-4000-8000-000000000001", "初稿.pdf", size=901120, days=1)],
+    "81000000-0000-4000-8000-000000000002": [node("82000000-0000-4000-8000-000000000002", "期中報告.pptx",
+                                                  size=4200000, days=3)],
+    PROJECTS[0][0]: [node("83000000-0000-4000-8000-000000000001", "量測結果", "folder", days=4),
+                     node("83000000-0000-4000-8000-000000000002", "計畫書.pdf", size=310000, days=6)],
+    PROJECTS[1][0]: [node("83000000-0000-4000-8000-000000000003", "會議紀錄.pdf", size=120000, days=2)],
+}
+
+
+def find(body):
+    query = body.get("query", "").lower()
+    where = {None: "我的檔案", **{fid: n for fid, n in PROJECTS},
+             **{e["id"]: e["name"] for e in FOLDERS[None] if e["kind"] == "folder"}}
+    return {"entries": [dict(e, folder=where.get(fid, "")) for fid, es in FOLDERS.items() for e in es
+                        if query and query in e["name"].lower()]}
+
+
+CLOUD = {
+    "list_projects": lambda _: {"projects": [{"folder_id": fid, "name": n, "archived": False, "archived_at": None,
+                                              "owner": None, "stored": 0, "limit": 1, "can_archive": False}
+                                             for fid, n in PROJECTS]},
+    "list_files": lambda body: {"folder_id": body.get("folder_id"), "role": "owner", "trail": [], "project": None,
+                                "entries": FOLDERS.get(body.get("folder_id"), [])},
+    "find_files": find,
+    "get_file_download": lambda body: {"url": f"/test/file/{body['id']}", "expires_in": 300,
+                                       "name": next(e["name"] for es in FOLDERS.values() for e in es
+                                                    if e["id"] == body["id"]), "size": 1, "sha256": ""},
+}
+
+
+def pdf(title):
+    """A one-page PDF with one line of text, so Quick Look has something to show."""
+    text = f"BT /F1 36 Tf 72 700 Td ({title}) Tj ET".encode()
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+               b"/Resources << /Font << /F1 5 0 R >> >> >>",
+               b"<< /Length " + str(len(text)).encode() + b" >>\nstream\n" + text + b"\nendstream",
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
 def messages_of(cid):
     if cid == RICH:
         return rich()
@@ -179,7 +325,7 @@ def messages_of(cid):
 
 def run(name, body):
     if name == "whoami":
-        return {"id": ME["id"], "name": ME["display_name"]}
+        return {"id": ME["id"], "name": ME["display_name"], **ME_ACCOUNT}
     if name == "mark_channel_read":
         c = next(c for c in CHANNELS if c["id"] == body["channel_id"])
         c["last_read_seq"] = max(c["last_read_seq"], body.get("seq", 0))
@@ -213,6 +359,10 @@ def run(name, body):
         return {"id": "20000000-0000-4000-8000-000000000001"}
     if name == "list_calls":
         return {"calls": []}
+    if name in TODAY:
+        return TODAY[name](body)
+    if name in CLOUD:
+        return CLOUD[name](body)
     return {"ok": True}
 
 
@@ -230,7 +380,11 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
         try:
-            answer = push(body) if self.path == "/test/push" else run(name, body)
+            if self.path == "/test/reset":
+                STATE.update(door=0, lines=[], to_rate=True)
+                answer = STATE
+            else:
+                answer = push(body) if self.path == "/test/push" else run(name, body)
             data, status = json.dumps(answer, ensure_ascii=False).encode(), 200
         except Refusal as said:
             data, status = json.dumps({"error": str(said)}, ensure_ascii=False).encode(), 400
@@ -241,6 +395,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path == "/test/state":
+            return self.reply(json.dumps(STATE).encode(), "application/json")
+        if self.path.startswith("/test/file/"):
+            return self.reply(pdf("WinLab test file"), "application/pdf")
         # Card pictures: the portal serves them to the app's token; without one it sends the browser to sign in.
         if self.path.startswith(("/gallery/media/", "/bento/restaurants/")):
             if not self.headers.get("authorization", "").startswith("Bearer "):
@@ -268,6 +426,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.idle.wait(15)
         except OSError:
             pass
+
+    def reply(self, data, kind):
+        self.send_response(200)
+        self.send_header("content-type", kind)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def log_message(self, *args):
         pass

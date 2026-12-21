@@ -24,6 +24,9 @@ final class Portal {
     let base: URL
     /// The signed-in member (whoami), to tell their own messages apart.
     private(set) var me: Me?
+    /// The last change MainTabs heard on its one stream, numbered so the same name twice still counts: screens
+    /// outside chat watch this instead of opening a stream each.
+    var lastChange: (number: Int, name: String) = (0, "")
 
     init(auth: Auth) {
         self.auth = auth
