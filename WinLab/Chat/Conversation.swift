@@ -15,35 +15,29 @@ struct ConversationScreen: View {
     @FocusState private var typing: Bool
     private static let quick = ["👍", "❤️", "😂", "😮", "🙏"]
 
-    init(channel: Channel) { _model = State(initialValue: ConversationModel(channel: channel)) }
+    /// Where the timeline opens: the newest message, or where the member left this conversation before.
+    @State private var position: ScrollPosition
+    /// The lowest message in sight, as the timeline reports it.
+    @State private var lowestInSight: String?
+
+    init(channel: Channel) {
+        let model = Conversations.shared.model(for: channel)
+        _model = State(initialValue: model)
+        var position = ScrollPosition(idType: String.self, edge: .bottom)
+        if let id = model.readingAt { position.scrollTo(id: id, anchor: .bottom) }
+        _position = State(initialValue: position)
+    }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    if model.hasOlder && !model.messages.isEmpty {
-                        ProgressView()
-                            .padding(Space.medium)
-                            .task { await model.loadOlder(portal) }
-                    }
-                    ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
-                        row(message, index: index)
-                    }
-                    ForEach(model.pending) { item in pendingRow(item) }
-                    Color.clear.frame(height: Space.section).id("end")
-                }
-                .padding(.horizontal, Space.large)
+        VStack(spacing: 0) {
+            // Nothing until the first page is here, so the timeline appears at its newest message instead of
+            // scrolling there; a conversation opened before shows at once where the member left it.
+            if model.loaded {
+                timeline
+            } else {
+                Color.clear
             }
-            .defaultScrollAnchor(.bottom)
-            .scrollDismissesKeyboard(.interactively)
-            .onTapGesture { typing = false }
-            .onChange(of: model.messages.last?.id) { _, _ in
-                withAnimation(.snappy) { proxy.scrollTo("end", anchor: .bottom) }
-            }
-            .onChange(of: model.pending.count) { _, _ in
-                withAnimation(.snappy) { proxy.scrollTo("end", anchor: .bottom) }
-            }
-            .safeAreaInset(edge: .bottom) { composer }
+            composer
         }
         .navigationTitle(model.channel.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -83,6 +77,55 @@ struct ConversationScreen: View {
         }
     }
 
+    private var timeline: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                if model.hasOlder && !model.messages.isEmpty {
+                    ProgressView()
+                        .padding(Space.medium)
+                        .task { await model.loadOlder(portal) }
+                }
+                ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
+                    row(message, index: index)
+                }
+                ForEach(model.pending) { item in pendingRow(item) }
+                Color.clear.frame(height: Space.section).id("end")
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, Space.large)
+        }
+        .scrollPosition($position, anchor: .bottom)
+        .scrollDismissesKeyboard(.interactively)
+        .onTapGesture { typing = false }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.followSlack
+        } action: { _, atBottom in
+            model.atBottom = atBottom
+        }
+        // Where the member stopped scrolling is where this conversation opens next time.
+        .onScrollTargetVisibilityChange(idType: String.self) { visible in
+            lowestInSight = visible.last { $0 != "end" }
+        }
+        .onScrollPhaseChange { _, phase in
+            guard phase == .idle else { return }
+            model.readingAt = model.atBottom ? nil : lowestInSight
+        }
+        // A new message follows only when the newest was in sight; one's own message always shows.
+        .onChange(of: model.messages.last?.id) { _, _ in
+            if model.atBottom { withAnimation(.snappy) { position.scrollTo(edge: .bottom) } }
+        }
+        .onChange(of: model.pending.count) { old, new in
+            guard new > old else { return }
+            model.readingAt = nil
+            withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
+        }
+        #if DEBUG
+        // UI tests read where the conversation would open again.
+        .accessibilityValue(model.readingAt ?? "newest")
+        #endif
+        .accessibilityIdentifier("timeline")
+    }
+
     // MARK: Rows
 
     @ViewBuilder
@@ -111,15 +154,26 @@ struct ConversationScreen: View {
                 }
                 .chatSide(side)
             } else {
-                VStack(alignment: side == .mine ? .trailing : .leading, spacing: Space.tight) {
-                    if side == .theirs && !model.channel.isDM && !joinsBefore {
-                        Text(message.author?.display_name ?? "已離開的成員")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, Space.large)
+                // In a channel, others' runs start with their picture and name, as on the website.
+                let named = side == .theirs && !model.channel.isDM
+                HStack(alignment: .top, spacing: Space.small) {
+                    if named {
+                        if joinsBefore {
+                            Color.clear.frame(width: Metrics.messageAvatar, height: 0)
+                        } else {
+                            Avatar(person: message.author, size: Metrics.messageAvatar)
+                        }
                     }
-                    bubble(message, side: side, run: Run(before: joinsBefore, after: joinsAfter))
-                    if !message.reactions.isEmpty { reactions(message) }
+                    VStack(alignment: side == .mine ? .trailing : .leading, spacing: Space.tight) {
+                        if named && !joinsBefore {
+                            Text(message.author?.display_name ?? "已離開的成員")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, Space.large)
+                        }
+                        bubble(message, side: side, run: Run(before: joinsBefore, after: joinsAfter))
+                        if !message.reactions.isEmpty { reactions(message) }
+                    }
                 }
                 .chatSide(side)
             }
@@ -247,39 +301,51 @@ struct ConversationScreen: View {
                     }
                 }
             }
-            HStack(alignment: .bottom, spacing: Space.small) {
+            // The website's composer on a phone: one 40 pt row in a 48 pt box with a 20 pt corner, 16 pt text
+            // that grows to 8 lines, the + quiet at the left and the send button filled only when there is
+            // something to send.
+            HStack(alignment: .bottom, spacing: Space.tight) {
                 PhotosPicker(selection: $photos, maxSelectionCount: 10, matching: .images) {
                     Image(systemName: "plus")
-                        .font(.title3)
-                        .frame(width: Metrics.tap, height: Metrics.tap)
+                        .font(.system(size: Metrics.composerText + Space.tight))
+                        .foregroundStyle(.secondary)
+                        .frame(width: Control.field, height: Control.field)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .buttonStyle(.plain)
+                .tapTarget(Space.tight)
                 .accessibilityLabel("加照片")
                 TextField("訊息", text: $draft, axis: .vertical)
-                    .lineLimit(1...6)
+                    .font(.system(size: Metrics.composerText))
+                    .lineLimit(1...Metrics.composerLines)
                     .focused($typing)
-                    .padding(.vertical, Space.small + Space.tight)
-                    .frame(minHeight: Metrics.tap)
+                    .padding(.vertical, Space.small)
+                    .frame(minHeight: Control.field)
                     .accessibilityIdentifier("composer")
                 Button {
                     send()
                 } label: {
                     Image(systemName: "arrow.up")
-                        .font(.title3.weight(.semibold))
-                        .frame(width: Metrics.tap, height: Metrics.tap)
+                        .font(.system(size: Metrics.composerText + Space.tight, weight: .semibold))
+                        .foregroundStyle(ready ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                        .frame(width: Control.field, height: Control.field)
+                        .background(ready ? AnyShapeStyle(Color("Brand")) : AnyShapeStyle(.fill.tertiary),
+                                    in: .rect(cornerRadius: Corner.bubble - Space.tight))
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty)
+                .buttonStyle(.plain)
+                .tapTarget(Space.tight)
+                .disabled(!ready)
                 .accessibilityLabel("傳送")
             }
         }
-        .padding(Space.small)
-        .glass(corner: 22 + Space.small)
+        .padding(Space.tight)
+        .glass(corner: Corner.bubble)
         .padding(.horizontal, Space.medium)
         .padding(.bottom, Space.small)
     }
+
+    /// Text or photos to send.
+    private var ready: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty }
 
     private func send() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)

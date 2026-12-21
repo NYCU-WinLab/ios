@@ -18,7 +18,17 @@ final class ChannelsModel {
     }
 
     /// The unread count the app icon shows: what get_unread counts, channels set to none left out.
-    var unread: Int { channels.filter { $0.notify != "none" }.reduce(0) { $0 + $1.unread } }
+    var unread: Int { channels.reduce(0) { $0 + $1.shownUnread } }
+
+    /// 頻道 as on the website: WinLab, where the lab's announcements are, first, then newest activity first.
+    var rooms: [Channel] {
+        channels.filter { !$0.isDM }.enumerated()
+            .sorted { ($0.element.winlab == true ? 0 : 1, $0.offset) < ($1.element.winlab == true ? 0 : 1, $1.offset) }
+            .map(\.element)
+    }
+
+    /// 私訊, newest activity first.
+    var dms: [Channel] { channels.filter(\.isDM) }
 }
 
 struct ChannelsScreen: View {
@@ -31,10 +41,24 @@ struct ChannelsScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List(model.channels) { channel in
-                NavigationLink(value: channel) { ChannelRow(channel: channel) }
+            List {
+                if !model.rooms.isEmpty {
+                    Section("頻道") {
+                        ForEach(model.rooms) { channel in
+                            NavigationLink(value: channel) { ChannelRow(channel: channel) }
+                        }
+                    }
+                }
+                if !model.dms.isEmpty {
+                    Section("私訊") {
+                        ForEach(model.dms) { channel in
+                            NavigationLink(value: channel) { ChannelRow(channel: channel) }
+                        }
+                    }
+                }
             }
             .listStyle(.plain)
+            .accessibilityIdentifier("channels")
             .overlay {
                 if model.loaded && model.channels.isEmpty {
                     ContentUnavailableView(model.failed ?? "還沒有對話", systemImage: "bubble.left.and.bubble.right")
@@ -46,6 +70,14 @@ struct ChannelsScreen: View {
                 ConversationScreen(channel: channel)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Image("Mascot")
+                        .resizable().scaledToFit()
+                        .frame(width: Metrics.headerMark, height: Metrics.headerMark)
+                        .foregroundStyle(Color("Brand"))
+                        .accessibilityLabel("WinLab")
+                }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("登出", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -81,17 +113,17 @@ struct ChannelRow: View {
     var body: some View {
         HStack(spacing: Space.medium) {
             if channel.isDM {
-                Initial(person: channel.peer)
+                Avatar(person: channel.peer)
             } else {
-                Image(systemName: channel.kind == "private" ? "lock.fill" : "number")
+                Image(systemName: channel.winlab == true ? "megaphone" : channel.kind == "private" ? "lock" : "number")
                     .font(.headline)
+                    .foregroundStyle(.secondary)
                     .frame(width: Control.field, height: Control.field)
-                    .background(.fill.tertiary, in: .circle)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Space.hairline) {
                 Text(channel.name)
-                    .font(.body.weight(channel.unread > 0 ? .semibold : .regular))
+                    .font(.body.weight(unread ? .semibold : .regular))
                     .lineLimit(1)
                 if let at = channel.last_at {
                     Text(at, format: .relative(presentation: .named))
@@ -100,16 +132,19 @@ struct ChannelRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if channel.unread > 0 && channel.notify != "none" {
-                Text(channel.unread, format: .number)
+            if channel.shownUnread > 0 {
+                Text(channel.shownUnread, format: .number)
                     .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(channel.alert ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                     .padding(.horizontal, Space.small)
                     .padding(.vertical, Space.hairline)
-                    .background(channel.mentions > 0 || channel.isDM ? Color.red : Color.secondary, in: .capsule)
-                    .accessibilityLabel("\(channel.unread) 則未讀")
+                    .background(channel.alert ? AnyShapeStyle(Color.red) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                    .accessibilityLabel("\(channel.shownUnread) 則未讀")
             }
         }
         .padding(.vertical, Space.tight)
     }
+
+    /// Bold name: messages not read, or an announcement not opened yet.
+    private var unread: Bool { channel.shownUnread > 0 || (channel.announcements ?? 0) > 0 }
 }

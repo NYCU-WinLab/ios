@@ -84,7 +84,7 @@ struct RootView: View {
     }
 }
 
-/// The signed-out screen: the lab's name and one button.
+/// The signed-out screen: the lab's mark and name, and one button.
 struct SignInScreen: View {
     @Environment(Portal.self) private var portal
     @State private var working = false
@@ -93,7 +93,14 @@ struct SignInScreen: View {
     var body: some View {
         VStack(spacing: Space.section) {
             Spacer()
-            Text("WinLab").font(.largeTitle.weight(.bold))
+            VStack(spacing: Space.large) {
+                Image("Mascot")
+                    .resizable().scaledToFit()
+                    .frame(width: Metrics.signInMark, height: Metrics.signInMark)
+                    .foregroundStyle(Color("Brand"))
+                    .accessibilityHidden(true)
+                Text("WinLab").font(.largeTitle.weight(.bold))
+            }
             Spacer()
             Button {
                 working = true

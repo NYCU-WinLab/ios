@@ -9,6 +9,18 @@ enum Metrics {
     static let thumbnail: CGFloat = 64
     /// The smallest tap target (HIG: 44 pt).
     static let tap: CGFloat = 44
+    /// The lab's mark at the top of the chat list.
+    static let headerMark: CGFloat = 28
+    /// The lab's mark on the sign-in screen.
+    static let signInMark: CGFloat = 120
+    /// A member's picture beside their messages in a channel.
+    static let messageAvatar: CGFloat = 32
+    /// The composer's text, as the website's text-body (16 px).
+    static let composerText: CGFloat = 16
+    /// The composer grows to this many lines, then scrolls (the website's max-h-48 at 24 px a line).
+    static let composerLines = 8
+    /// How near the end of the timeline still counts as reading the newest message.
+    static let followSlack: CGFloat = 64
     /// The round buttons of a call.
     static let callButton: CGFloat = 64
     /// Answer and decline on the ringing screen.

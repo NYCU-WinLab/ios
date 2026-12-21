@@ -41,7 +41,10 @@ targets:
         CFBundleLocalizations: [zh-Hant]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        # The lab's mark on the page color, as the sign-in screen that follows it.
+        UILaunchScreen:
+          UIImageName: LaunchMark
+          UIColorName: LaunchBackground
         UIBackgroundModes: [voip, remote-notification, audio]
         NSCameraUsageDescription: 通話時讓對方看到你
         NSMicrophoneUsageDescription: 通話時讓對方聽到你
@@ -61,3 +64,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
+  WinLabUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [WinLabUITests]
+    dependencies:
+      - target: WinLab
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+schemes:
+  WinLab:
+    build:
+      targets:
+        WinLab: all
+    test:
+      targets:
+        - WinLabUITests
