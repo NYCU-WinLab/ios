@@ -18,6 +18,11 @@ struct ConversationScreen: View {
     /// Where the timeline is: the newest message, or where the member left this conversation before. A typed
     /// position, so it follows the messages' ids as the member scrolls.
     @State private var position: ScrollPosition
+    /// The lowest message in sight, as the timeline reports it.
+    @State private var lowestInSight: String?
+    #if DEBUG
+    @State private var scrollLog = ""
+    #endif
 
     init(channel: Channel) {
         let model = Conversations.shared.model(for: channel)
@@ -102,9 +107,16 @@ struct ConversationScreen: View {
             model.atBottom = atBottom
         }
         // Where the member stopped scrolling is where this conversation opens next time.
+        .onScrollTargetVisibilityChange(idType: String.self) { visible in
+            lowestInSight = visible.last { $0 != "end" }
+        }
         .onScrollPhaseChange { _, phase in
-            guard phase == .idle, position.isPositionedByUser else { return }
-            model.readingAt = model.atBottom ? nil : position.viewID(type: String.self)
+            #if DEBUG
+            scrollLog = "phase=\(phase) user=\(position.isPositionedByUser) bottom=\(model.atBottom) "
+                + "id=\(position.viewID(type: String.self) ?? "nil") seen=\(lowestInSight ?? "nil")"
+            #endif
+            guard phase == .idle else { return }
+            model.readingAt = model.atBottom ? nil : lowestInSight
         }
         // A new message follows only when the newest was in sight; one's own message always shows.
         .onChange(of: model.messages.last?.id) { _, _ in
@@ -116,7 +128,7 @@ struct ConversationScreen: View {
             withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
         }
         #if DEBUG
-        .accessibilityValue(model.readingAt ?? "newest")
+        .accessibilityValue("\(model.readingAt ?? "newest") | \(scrollLog)")
         #endif
         .accessibilityIdentifier("timeline")
     }
