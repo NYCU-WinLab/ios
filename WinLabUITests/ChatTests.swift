@@ -118,11 +118,13 @@ final class ChatTests: XCTestCase {
         // A vote moves the member's choice (the mock keeps it across runs, so either way round).
         let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 ")).firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 5), "the poll's options are buttons")
+        // A tap while the list still glides only stops it: let the swipes settle first.
+        sleep(1)
         let chosen = option.label.hasSuffix("已選")
         option.tap()
         let flipped = NSPredicate(format: chosen ? "NOT (label ENDSWITH %@)" : "label ENDSWITH %@", "已選")
         expectation(for: flipped, evaluatedWith: option)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: 10)
         sleep(1)
         shot("11-voted")
 
