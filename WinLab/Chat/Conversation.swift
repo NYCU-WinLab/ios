@@ -1,4 +1,5 @@
 import PhotosUI
+import QuickLook
 import SwiftUI
 import ZyxUI
 
@@ -11,10 +12,16 @@ struct ConversationScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var model: ConversationModel
     @State private var draft = ""
+    /// The input row's one-line height and the send button's inset, both growing with the reader's text size, so the
+    /// button stays centred (MessageSpacing; checked by ComposerTests).
+    @ScaledMetric(relativeTo: .body) private var inputHeight = Metrics.inputHeight
+    @ScaledMetric(relativeTo: .body) private var sendInset = Metrics.sendInset
     @State private var photos: [PhotosPickerItem] = []
     @State private var images: [UIImage] = []
     @State private var replyTo: Message?
     @State private var viewing: UIImage?
+    /// A file from a message, downloaded, in Quick Look (its share button saves it to Files).
+    @State private var previewing: URL?
     @State private var picking = false
     @State private var details = false
     @FocusState private var typing: Bool
@@ -77,6 +84,7 @@ struct ConversationScreen: View {
             }
         }
         .sheet(isPresented: $picking) { picker }
+        .quickLookPreview($previewing)
         .sheet(isPresented: $details) { ConversationDetails(channel: model.channel) }
         .fullScreenCover(item: Binding(get: { viewing.map(Viewed.init) }, set: { viewing = $0?.image })) { viewed in
             PhotoViewer(image: viewed.image)
@@ -260,7 +268,7 @@ struct ConversationScreen: View {
                         Text(message.author?.display_name ?? "已離開的成員")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .padding(.leading, Metrics.runAvatar + Space.small + Space.medium)
+                            .padding(.leading, Metrics.runAvatar + Space.small + MessageSpacing.bubbleHorizontal)
                             .accessibilityIdentifier("sender")
                     }
                     HStack(alignment: .bottom, spacing: Space.small) {
@@ -275,10 +283,10 @@ struct ConversationScreen: View {
                     }
                 }
                 .chatSide(side)
-                .padding(.top, firstOfRun && !timed ? Space.small : 0)
+                .padding(.top, firstOfRun && !timed ? MessageSpacing.newRun : 0)
             }
         }
-        .padding(.bottom, Space.hairline)
+        .padding(.bottom, MessageSpacing.inRun)
         .id(message.id)
     }
 
@@ -324,7 +332,15 @@ struct ConversationScreen: View {
             }
             ForEach(maps, id: \.self) { link in MapCard(link: link) }
             ForEach(refs, id: \.self) { ref in ObjectCard(message: message.id, ref: ref, fallback: web) }
-            ForEach(files) { file in FileCard(file: file) { openURL(web) } }
+            ForEach(files) { file in
+                FileCard(file: file, state: FileDownloads.shared.state(file)) {
+                    FileDownloads.shared.open(file, portal: portal) { url in
+                        // Cleared first: the same file again is a change, so Quick Look opens it again.
+                        previewing = nil
+                        Task { previewing = url }
+                    }
+                }
+            }
             if message.edited_at != nil && !message.deleted {
                 Text("已編輯").font(.caption2).foregroundStyle(.secondary).padding(.horizontal, Space.small)
             }
@@ -439,7 +455,7 @@ struct ConversationScreen: View {
                         .labelStyle(.iconOnly)
                         .frame(minWidth: Metrics.tap, minHeight: Metrics.tap)
                 }
-                .padding(.leading, Metrics.inputHeight + Space.small + Space.medium)
+                .padding(.leading, inputHeight + Space.small + Space.medium)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: Space.small) {
@@ -448,14 +464,15 @@ struct ConversationScreen: View {
                     picking = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.body.weight(.medium))
+                        .font(.title3.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: Metrics.inputHeight, height: Metrics.inputHeight)
+                        .frame(width: inputHeight, height: inputHeight)
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .circle)
-                .tapTarget(Space.tight)
+                // The touch area reaches 44 pt (Metrics.tap) around the smaller circle.
+                .tapTarget(max(0, (Metrics.tap - inputHeight) / 2))
                 .accessibilityLabel("加照片")
                 .accessibilityIdentifier("plus")
                 VStack(alignment: .leading, spacing: 0) {
@@ -490,32 +507,44 @@ struct ConversationScreen: View {
                             .focused($typing)
                             .padding(.leading, Space.medium)
                             .padding(.vertical, Space.small)
-                            .frame(minHeight: Metrics.inputHeight)
+                            .frame(minHeight: inputHeight)
                             .accessibilityIdentifier("composer")
                         if ready {
                             Button(action: send) {
                                 Image(systemName: "arrow.up")
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.white)
-                                    .frame(width: Metrics.sendButton, height: Metrics.sendButton)
+                                    // As high as the line less the inset above and below: the same room on 3 sides.
+                                    .frame(width: inputHeight - 2 * sendInset, height: inputHeight - 2 * sendInset)
                                     .background(Color("Brand"), in: .circle)
                             }
                             .buttonStyle(.plain)
-                            .padding(Space.tight)
-                            .tapTarget(Space.tight)
-                            .transition(.scale.combined(with: .opacity))
+                            // Named before the inset, so its frame is the circle's (ComposerTests reads it).
                             .accessibilityLabel("傳送")
                             .accessibilityIdentifier("send")
+                            .padding(sendInset)
+                            .tapTarget(Space.tight)
+                            .transition(.scale.combined(with: .opacity))
                         }
                     }
                     .padding(.trailing, ready ? 0 : Space.medium)
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("input")
+                #if DEBUG
+                // The capsule's own edge for ComposerTests: the send button's touch area reaches past it, so the
+                // frame of "input" is larger than what is drawn. Debug builds only; the release has no such element.
+                .background {
+                    Color.clear.accessibilityElement().accessibilityIdentifier("capsule-edge")
+                }
+                #endif
                 .glassEffect(.regular.interactive(),
-                             in: .rect(cornerRadius: Metrics.inputHeight / 2, style: .continuous))
+                             in: .rect(cornerRadius: inputHeight / 2, style: .continuous))
                 .animation(.snappy, value: ready)
             }
         }
-        .padding(.horizontal, Space.medium)
+        // Level with the header's round buttons, as in Messages.
+        .padding(.horizontal, Space.large)
         .padding(.top, Space.small)
         .padding(.bottom, Space.small)
     }

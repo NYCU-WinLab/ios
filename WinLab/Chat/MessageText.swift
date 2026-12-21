@@ -16,13 +16,14 @@ struct MessageText: View {
                     .padding(.top, index == 0 ? 0 : Self.gap(blocks[index - 1], block))
             }
         }
+        .lineSpacing(MessageSpacing.lineSpacing)
         .textSelection(.enabled)
     }
 
-    /// Items of one list sit closer than blocks (the website's gap-1 and gap-2).
+    /// Items of one list sit closer than blocks (MessageSpacing).
     private static func gap(_ before: MessageMarkdown.Block, _ block: MessageMarkdown.Block) -> CGFloat {
-        if case .item = before, case .item = block { return Space.tight }
-        return Space.small
+        if case .item = before, case .item = block { return MessageSpacing.itemGap }
+        return MessageSpacing.blockGap
     }
 
     @ViewBuilder private func view(_ block: MessageMarkdown.Block) -> some View {
@@ -30,14 +31,15 @@ struct MessageText: View {
         case .paragraph(let words):
             Text(inline(words))
         case .item(let marker, let depth, let words):
-            HStack(alignment: .firstTextBaseline, spacing: Space.small) {
+            HStack(alignment: .firstTextBaseline, spacing: MessageSpacing.markerGap) {
                 Text(marker)
                     .monospacedDigit()
                     .fontWeight(marker == "•" ? .heavy : .regular)
                     .foregroundStyle(.secondary)
+                    .frame(minWidth: MessageSpacing.marker, alignment: .trailing)
                 Text(inline(words))
             }
-            .padding(.leading, CGFloat(depth) * Space.large)
+            .padding(.leading, CGFloat(depth) * MessageSpacing.nest)
         case .code(let code):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(code)

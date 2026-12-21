@@ -69,8 +69,11 @@ def channel(cid, kind, name, minutes_ago, unread=0, mentions=0, peer=None, winla
 
 
 RICH = "10000000-0000-4000-8000-000000000009"
+LONG = "10000000-0000-4000-8000-000000000010"
+SENIOR = person("00000000-0000-4000-8000-000000000006", "測試學長")
 CHANNELS = [
     channel(RICH, "public", "聚餐", 1, unread=4),
+    {**channel(LONG, "dm", SENIOR["display_name"], 600, peer=SENIOR), "last_seq": 3, "last_read_seq": 3},
     channel("10000000-0000-4000-8000-000000000001", "dm", PEOPLE[0]["display_name"], 3, unread=2, peer=PEOPLE[0]),
     channel("10000000-0000-4000-8000-000000000002", "public", "實驗討論", 8, unread=5),
     channel("10000000-0000-4000-8000-000000000003", "dm", PEOPLE[1]["display_name"], 25, peer=PEOPLE[1]),
@@ -101,6 +104,11 @@ OPTIONS = [("40000000-0000-4000-8000-000000000001", "火鍋", 2), ("40000000-000
 
 def voter(p):
     return {"id": p["id"], "display_name": p["display_name"], "name": p["display_name"], "avatar": p["avatar"]}
+
+
+# The chat file route (/chat/files/<id>/full): the menu is a one-page PDF; the other file is gone (404).
+MENU_FILE = "50000000-0000-4000-8000-000000000001"
+MISSING_FILE = "50000000-0000-4000-8000-000000000002"
 
 
 def rich():
@@ -135,7 +143,9 @@ def rich():
                 edited_at=iso(NOW - timedelta(minutes=10))),
         message(RICH, 11, wang, "", 8, attachments=[{"id": "50000000-0000-4000-8000-000000000001",
                 "name": "聚餐菜單.pdf", "kind": "file", "content_type": "application/pdf", "width": None,
-                "height": None}]),
+                "height": None}, {"id": MISSING_FILE, "name": "舊名單.docx", "kind": "file",
+                "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "width": None, "height": None}]),
         message(RICH, 12, chen, "下次聚餐時間", 6, poll=closed),
         message(RICH, 13, ME, "上次的合照", 4, refs=[{"kind": "photo", "id": "p1"}]),
         message(RICH, 14, wang, "這是聚餐頻道最新的一則訊息", 2),
@@ -155,6 +165,38 @@ CARDS = {
 
 class Refusal(Exception):
     pass
+
+
+# Long messages for how a bubble sets its words (issue 13): zyx-tw/app's ParagraphSample word for word, so the 2
+# apps compare on the same text, then 3 paragraphs and a numbered list in mixed Chinese, English and numbers.
+PARAGRAPHS = """新版已經裝到 iPhone 了，PR 也合併了。
+
+泡泡裡的段落之間多了一點空白，每段的開頭一眼就看得到。
+同一段裡的換行還是原本的行距。
+
+Mac 和 iPhone 用同一個數值，改一個地方兩邊都會跟著變。
+
+對照圖放在 dev.zyx.tw，上面是改之前，下面是改之後。
+
+你有空再看一眼就好。"""
+PERSON = "幫我看一下泡泡的間距\n\n段落之間太擠了\n分不出來哪裡換段"
+MIXED = """測試帳號，GPU 機器的設定已經整理好了，也在 test-01 上驗過。想請你在 NAS 上分 2 次改，都只動 data-share 那個資料夾，放 VM 磁碟的 vm-disk-02 不用動。
+
+第 1 次 (現在可以做，只加不減)：
+
+1. NFS 權限加上 10.0.0.64，權限跟現有的 .84 一樣；.84 先留著。
+2. 資料夾配額設 1536 GB。
+3. 改好後跑一次 df -h，確認看得到 1.5 TB。
+
+為什麼這樣改：.84 是所有機器共用的出口，所以 NAS 分不出是誰。之後會讓這台機器單獨用 .64 出去，其他機器就算繞過防火牆也掛不上。"""
+
+
+def long_messages():
+    return [
+        message(LONG, 1, SENIOR, PARAGRAPHS, 30),
+        message(LONG, 2, ME, PERSON, 29),
+        message(LONG, 3, SENIOR, MIXED, 28),
+    ]
 
 
 # Today: one open lunch order, today's meetings and the door, in Taipei's today. The member has not ordered yet and
@@ -305,6 +347,8 @@ def pdf(title):
 def messages_of(cid):
     if cid == RICH:
         return rich()
+    if cid == LONG:
+        return long_messages()
     c = next(c for c in CHANNELS if c["id"] == cid)
     voices = [c["peer"], ME] if c["peer"] else PEOPLE + [ME]
     out = []
@@ -409,6 +453,21 @@ class Handler(BaseHTTPRequestHandler):
             data = base64.b64decode(PICTURES[PEOPLE[1 if self.path.startswith("/gallery") else 0]["id"]])
             self.send_response(200)
             self.send_header("content-type", "image/webp")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        # Chat files: the app's token only, as the portal's mediaActor; the bytes as a download.
+        if self.path.startswith("/chat/files/"):
+            if not self.headers.get("authorization", "").startswith("Bearer "):
+                self.send_error(401)
+                return
+            if self.path != f"/chat/files/{MENU_FILE}/full":
+                self.send_error(404)
+                return
+            data = pdf("Hot pot 500, BBQ 650")
+            self.send_response(200)
+            self.send_header("content-type", "application/octet-stream")
             self.send_header("content-length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

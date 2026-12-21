@@ -161,6 +161,61 @@ final class ChatTests: XCTestCase {
         shot("14-read")
     }
 
+    /// A file card downloads the file with the member's token and previews it in Quick Look, whose share button saves
+    /// it to Files; a second tap opens the copy at once; a file the portal refuses says why on its card.
+    func testFilePreview() {
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["聚餐"].firstMatch.waitForExistence(timeout: 10))
+        open("聚餐")
+        let menu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "聚餐菜單")).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "the file card shows")
+        sleep(1)
+        menu.tap()
+        // Quick Look's close button: a cross on iOS 26 (Close), Done before it.
+        let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "關閉", "Done", "完成"])).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Quick Look opens the downloaded file")
+        let share = app.buttons.matching(NSPredicate(format: "label IN %@", ["Share", "分享"])).firstMatch
+        XCTAssertTrue(share.exists, "Quick Look offers its share button (Save to Files)")
+        sleep(1)
+        shot("18-file-preview")
+        done.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        // Let Quick Look's closing animation end first.
+        sleep(2)
+        menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "a downloaded file opens again at once")
+        done.tap()
+        let gone = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "舊名單")).firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 5))
+        sleep(1)
+        gone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let reason = app.staticTexts.matching(identifier: "file-error").firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "a refused file says why")
+        XCTAssertTrue(reason.label.contains("找不到這個檔案"), reason.label)
+        shot("19-file-refused")
+    }
+
+    /// Long messages (zyx-tw/app's ParagraphSample word for word, then paragraphs and a numbered list) for how a
+    /// bubble sets its words, against the Kilo app's picture of the same text.
+    func testLongMessages() {
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["實驗討論"].firstMatch.waitForExistence(timeout: 10))
+        app.swipeUp()
+        open("測試學長")
+        XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2)
+        shot("15-long")
+        app.swipeDown()
+        sleep(2)
+        shot("15-long-top")
+    }
+
     /// Opens a conversation from the list by its name, as text or as the row's button.
     private func open(_ name: String) {
         let text = app.staticTexts[name].firstMatch

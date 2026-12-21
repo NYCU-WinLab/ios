@@ -19,8 +19,6 @@ enum Metrics {
     static let runAvatar: CGFloat = 28
     /// The room a bubble leaves on the far side of the screen.
     static let farSide: CGFloat = 56
-    /// Above and below the words of a bubble.
-    static let bubbleVertical: CGFloat = 7
     /// Cards in the bubble column: as wide as a bubble may be.
     static let cardWidth: CGFloat = 300
     /// One card row: its picture or symbol, and its height while it loads.
@@ -29,13 +27,14 @@ enum Metrics {
     /// The map of a map link.
     static let mapHeight: CGFloat = 140
     /// The input row of Messages: the round + and the one-line capsule share this height.
-    static let inputHeight: CGFloat = 36
+    static let inputHeight: CGFloat = Control.field
     /// The widest a bubble's words run, so long messages wrap at a readable line on a wide screen.
     static let bubbleText: CGFloat = 520
     /// The smallest width of a conversation's unread count.
     static let unreadCount: CGFloat = 22
-    /// The send button inside the capsule.
-    static let sendButton: CGFloat = 28
+    /// The room between the send button and the capsule's edge, above, below and at the right: the button is the
+    /// one-line height less this twice.
+    static let sendInset: CGFloat = 5
     /// The capsule grows to this many lines, then scrolls.
     static let composerLines = 6
     /// The picture of the conversation at the top, over its name.
@@ -82,4 +81,31 @@ extension View {
     func tapTarget(_ grow: CGFloat = Space.small) -> some View {
         contentShape(.rect.inset(by: -grow))
     }
+}
+
+/// How a message's words are set: one place for every bubble (until WinLabUI's tokens, NYCU-WinLab/ui#183, take it
+/// over). The values are the ones Loki approved in zyx-tw/app's chat (ChatBubble, ChatMetrics.blockGap, MarkdownText)
+/// for the same body size; issue 13, after he found build 6's bubbles too tight.
+enum MessageSpacing {
+    /// Inside a bubble, at the side and above and below its words.
+    static let bubbleHorizontal: CGFloat = Space.large
+    static let bubbleVertical: CGFloat = Space.medium
+    /// Between 2 lines of one paragraph.
+    static let lineSpacing: CGFloat = 6
+    /// Between 2 blocks (paragraphs, a paragraph and a list, a quote, code): the room between 2 lines and about 0.7
+    /// of a line more, at the reader's text size, so each paragraph reads as one.
+    /// Kilo's Markdown words use this (8, its MarkdownText line spacing) where ours use 6: measured side by side,
+    /// 6 here left paragraphs 2.5 pt closer than Kilo's, so the gap takes Kilo's Markdown value.
+    static var blockGap: CGFloat {
+        8 + (UIFont.preferredFont(forTextStyle: .body).pointSize * 1.25 * 0.7).rounded()
+    }
+    /// Between 2 items of one list: one list reads as one block.
+    static let itemGap: CGFloat = Space.small
+    /// A list item's marker column, the room after it, and each level of nesting.
+    static let marker: CGFloat = 14
+    static let markerGap: CGFloat = Space.small
+    static let nest: CGFloat = Space.edge
+    /// Between 2 bubbles of one run, and the extra room before a new run (24 in all, as Kilo between speakers).
+    static let inRun: CGFloat = Space.tight
+    static let newRun: CGFloat = Space.edge
 }
