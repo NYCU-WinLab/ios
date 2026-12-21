@@ -429,10 +429,14 @@ def run(name, body):
 def push(body):
     # As the portal sends a chat push to the app (portal#816): the reply and read actions, and the message's ids.
     seq = len(messages_of(body["channel"])) + 1
+    channel = next(c for c in CHANNELS if c["id"] == body["channel"])
+    author = PEOPLE[0]
     payload = {"aps": {"alert": {"title": "WinLab", "body": body["body"]}, "sound": "default",
-                       "category": "chat-message", "thread-id": f"chat:{body['channel']}"},
+                       "category": "chat-message", "thread-id": f"chat:{body['channel']}", "mutable-content": 1},
                "url": f"/chat/{body['channel']}",
-               "chat": {"channel_id": body["channel"], "seq": seq, "thread_root_id": None}}
+               "chat": {"channel_id": body["channel"], "seq": seq, "thread_root_id": None,
+                        "channel_kind": channel["kind"], "channel_name": None if channel["kind"] == "dm" else channel["name"],
+                        "author": {k: author[k] for k in ("id", "kind", "display_name", "avatar")}}}
     sent = subprocess.run(["xcrun", "simctl", "push", os.environ["SIM"], "tw.winlab.app", "-"],
                           input=json.dumps(payload).encode(), capture_output=True)
     return {"ok": sent.returncode == 0, "error": sent.stderr.decode()}
