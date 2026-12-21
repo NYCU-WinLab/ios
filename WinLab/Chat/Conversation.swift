@@ -438,7 +438,7 @@ struct ConversationScreen: View {
                     picking = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(.secondary)
                         .frame(width: Metrics.inputHeight, height: Metrics.inputHeight)
                         .contentShape(.circle)
@@ -483,7 +483,7 @@ struct ConversationScreen: View {
                         if ready {
                             Button(action: send) {
                                 Image(systemName: "arrow.up")
-                                    .font(.system(size: 15, weight: .bold))
+                                    .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.white)
                                     .frame(width: Metrics.sendButton, height: Metrics.sendButton)
                                     .background(Color("Brand"), in: .circle)

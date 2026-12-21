@@ -32,7 +32,7 @@ final class ChatTests: XCTestCase {
         shot("1-list")
 
         // Open WinLab: the newest message shows from the first frame the timeline has.
-        app.staticTexts["WinLab"].firstMatch.tap()
+        open("WinLab")
         // The frames right after the tap: the timeline must never show its top first and scroll down.
         for frame in 0..<4 { shot("2\(frame)-opening") }
         let newest = app.staticTexts["這是最新的一則訊息"]
@@ -54,7 +54,7 @@ final class ChatTests: XCTestCase {
         XCTAssertFalse(saved.hasPrefix("newest"), "the place read back to is kept: \(saved)")
         back()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5))
-        app.staticTexts["WinLab"].firstMatch.tap()
+        open("WinLab")
         XCTAssertTrue(middle.waitForExistence(timeout: 5))
         let after = (app.scrollViews["timeline"].exists ? app.scrollViews["timeline"] : app.scrollViews.firstMatch).value as? String ?? ""
         XCTAssertTrue(middle.isHittable, "coming back keeps the place: saved \(saved), now \(after)")
@@ -63,7 +63,7 @@ final class ChatTests: XCTestCase {
 
         // The composer: one line, then growing with the text.
         back()
-        app.staticTexts["王小明"].firstMatch.tap()
+        open("王小明")
         let composer = app.descendants(matching: .any)["composer"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["send"].exists, "no send button without text")
@@ -91,7 +91,7 @@ final class ChatTests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(app.staticTexts["聚餐"].firstMatch.waitForExistence(timeout: 10))
-        app.staticTexts["聚餐"].firstMatch.tap()
+        open("聚餐")
         XCTAssertTrue(app.staticTexts["這是聚餐頻道最新的一則訊息"].waitForExistence(timeout: 10))
         sleep(2)
         shot("8-rich-bottom")
@@ -130,6 +130,13 @@ final class ChatTests: XCTestCase {
         app.buttons["plus"].tap()
         sleep(6)
         shot("12-photos")
+    }
+
+    /// Opens a conversation from the list by its name, as text or as the row's button.
+    private func open(_ name: String) {
+        let text = app.staticTexts[name].firstMatch
+        if text.waitForExistence(timeout: 5) { text.tap(); return }
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.tap()
     }
 
     private func back() {

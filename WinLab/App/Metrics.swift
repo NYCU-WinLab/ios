@@ -30,6 +30,9 @@ enum Metrics {
     static let mapHeight: CGFloat = 140
     /// The input row of Messages: the round + and the one-line capsule share this height.
     static let inputHeight: CGFloat = 36
+    /// The tail of the last bubble of a run.
+    static let tailWidth: CGFloat = 17
+    static let tailHeight: CGFloat = 16
     /// The send button inside the capsule.
     static let sendButton: CGFloat = 28
     /// The capsule grows to this many lines, then scrolls.

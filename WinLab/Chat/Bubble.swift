@@ -29,7 +29,7 @@ struct Bubble<Content: View>: View {
                 if tail {
                     BubbleShape(side: side)
                         .fill(Self.fill(side))
-                        .frame(width: BubbleShape.tailRoom + 12, height: 16)
+                        .frame(width: Metrics.tailWidth, height: Metrics.tailHeight)
                 }
             }
     }
@@ -39,7 +39,7 @@ struct Bubble<Content: View>: View {
     }
 }
 
-/// The tail of Messages, in a box of `tailRoom + 12` by 16 at the bubble's bottom corner: out of the corner and back
+/// The tail of Messages, in a box of `Metrics.tailWidth` by `Metrics.tailHeight` at the bubble's bottom corner: out of the corner and back
 /// under the bubble.
 struct BubbleShape: Shape {
     let side: Side
