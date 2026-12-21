@@ -195,9 +195,14 @@ struct ConversationScreen: View {
         } action: { _, now in
             let (height, screen, bottom) = (now[0], now[1], now[2])
             model.fromEnd = max(0, height - bottom)
-            guard let distance = restoring, height > screen else { return }
-            restoring = nil
+            // Whatever else settles the first layouts, hold the kept place until the timeline shows.
+            guard let distance = restoring, height > screen, abs(model.fromEnd - distance) > 20 else { return }
             position.scrollTo(y: max(0, height - screen - distance))
+        }
+        .task(id: restoring == nil) {
+            guard restoring != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            restoring = nil
         }
         .opacity(restoring == nil ? 1 : 0)
         .accessibilityIdentifier("timeline")
