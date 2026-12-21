@@ -88,7 +88,7 @@ enum MessageSpacing {
     static let marker: CGFloat = 14
     static let markerGap: CGFloat = Space.small
     static let nest: CGFloat = Space.edge
-    /// Between 2 bubbles of one run, and the extra room before a new run.
+    /// Between 2 bubbles of one run, and the extra room before a new run (24 in all, as Kilo between speakers).
     static let inRun: CGFloat = Space.tight
-    static let newRun: CGFloat = Space.medium
+    static let newRun: CGFloat = Space.edge
 }
