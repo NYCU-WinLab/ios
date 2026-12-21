@@ -114,10 +114,14 @@ final class ChatTests: XCTestCase {
         let inSight = (0..<names.count).filter { names.element(boundBy: $0).isHittable }.count
         XCTAssertEqual(inSight, 1, "the sender's name shows once over the run")
         shot("10-rich-top")
-        // A vote moves the count.
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 1 票")).firstMatch.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 2 票"))
-            .firstMatch.waitForExistence(timeout: 5), "the vote counts")
+        // A vote moves the member's choice (the mock keeps it across runs, so either way round).
+        let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 ")).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "the poll's options are buttons")
+        let chosen = option.label.hasSuffix("已選")
+        option.tap()
+        let flipped = NSPredicate(format: chosen ? "NOT (label ENDSWITH %@)" : "label ENDSWITH %@", "已選")
+        expectation(for: flipped, evaluatedWith: option)
+        waitForExpectations(timeout: 5)
         shot("11-voted")
 
         // The + opens the photo library as a sheet in place of the keyboard.

@@ -143,10 +143,11 @@ struct ConversationScreen: View {
                 Color.clear.frame(height: Space.medium).id("end")
             }
             .scrollTargetLayout()
-            .padding(.horizontal, Space.medium)
         }
+        // Margins of the scroll content, not padding around it: the content stays as wide as the screen, so
+        // scrolling to the bottom edge never shifts it sideways.
+        .contentMargins(.horizontal, Space.medium, for: .scrollContent)
         .scrollPosition($position, anchor: .bottom)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
         .onScrollGeometryChange(for: Bool.self) { geometry in
