@@ -11,12 +11,14 @@ phones = [d for runtime, ds in json.load(sys.stdin)["devices"].items() if "iOS" 
 print(phones[-1]["udid"])')}
 xcrun simctl boot "$SIM" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM" -b >/dev/null
+# Photos reads its sample library on its first launch, which outlasts XCTest's launch timeout: start it once here.
+xcrun simctl launch "$SIM" com.apple.mobileslideshow >/dev/null && sleep 20 && xcrun simctl terminate "$SIM" com.apple.mobileslideshow || true
 SIM=$SIM python3 scripts/mock-portal.py 8765 &
 mock=$!
 trap 'kill $mock 2>/dev/null; xcrun simctl shutdown "$SIM" 2>/dev/null || true' EXIT
 xcodegen generate -q
 xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
-  CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build-for-testing -quiet
 status=0
 for appearance in ${APPEARANCES:-light dark}; do
   out=build/shots/$appearance
@@ -27,7 +29,7 @@ for appearance in ${APPEARANCES:-light dark}; do
   video=$!
   sleep 2
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
-    -resultBundlePath "build/$appearance.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building -quiet || status=1
+    -resultBundlePath "build/$appearance.xcresult" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test-without-building -quiet || status=1
   kill -INT $video && wait $video || true
   # -quiet hides why a test failed: print each failure.
   xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '
@@ -44,7 +46,9 @@ for test in json.load(open(os.path.join(out, "manifest.json"))):
     for a in test.get("attachments", []):
         name = a.get("suggestedHumanReadableName", "").split("_")[0]
         path = os.path.join(out, a["exportedFileName"])
-        if re.fullmatch(r"\d+-[a-z-]+", name):
+        if re.fullmatch(r"\d+-[a-z-]+-tree", name):
+            os.replace(path, os.path.join(out, name + ".txt"))
+        elif re.fullmatch(r"\d+-[a-z-]+", name):
             os.replace(path, os.path.join(out, name + ".png"))
         elif os.path.exists(path):
             os.remove(path)

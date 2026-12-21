@@ -4,3 +4,5 @@ DerivedData/
 .DS_Store
 WinLab/Info.plist
 WinLab/WinLab.entitlements
+Share/Info.plist
+Share/Share.entitlements

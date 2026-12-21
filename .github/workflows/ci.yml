@@ -20,7 +20,7 @@ jobs:
           xcodegen generate
           xcodebuild -project WinLab.xcodeproj -scheme WinLab \
             -destination "generic/platform=iOS Simulator" \
-            CODE_SIGNING_ALLOWED=NO build -quiet
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build -quiet
 
   ui-tests:
     runs-on: macos-26

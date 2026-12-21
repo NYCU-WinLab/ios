@@ -367,7 +367,20 @@ def messages_of(cid):
     return out
 
 
+# What the share sheet sent, for ShareTests to read at GET /test/sent.
+UPLOADS = {}
+SENT = []
+
+
 def run(name, body):
+    if name == "upload_chat_attachment":
+        aid = "30000000-0000-4000-8000-%012d" % (len(UPLOADS) + 1)
+        UPLOADS[aid] = {"name": body["name"], "bytes": len(base64.b64decode(body["base64"]))}
+        return {"attachment_id": aid}
+    if name == "send_chat_message":
+        SENT.append({"channel_id": body["channel_id"], "body": body.get("body", ""),
+                     "files": [UPLOADS[a] for a in body.get("attachment_ids", [])]})
+        return {"ok": True}
     if name == "whoami":
         return {"id": ME["id"], "name": ME["display_name"], **ME_ACCOUNT}
     if name == "mark_channel_read":
@@ -453,6 +466,14 @@ class Handler(BaseHTTPRequestHandler):
             data = base64.b64decode(PICTURES[PEOPLE[1 if self.path.startswith("/gallery") else 0]["id"]])
             self.send_response(200)
             self.send_header("content-type", "image/webp")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path == "/test/sent":
+            data = json.dumps(SENT, ensure_ascii=False).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
             self.send_header("content-length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
