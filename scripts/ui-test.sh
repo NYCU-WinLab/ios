@@ -25,10 +25,15 @@ for appearance in ${APPEARANCES:-light dark}; do
   xcrun simctl uninstall "$SIM" tw.winlab.app 2>/dev/null || true
   xcrun simctl io "$SIM" recordVideo --force "$out/run.mov" &
   video=$!
+  # DIAG: stacks of the app every 20 s, to see what holds the main thread (removed before merging).
+  ( n=0; while sleep 20; do n=$((n+1)); pid=$(pgrep -f "WinLab.app/WinLab$" | head -1)
+      [ -n "$pid" ] && sample "$pid" 2 -mayDie > "$out/sample-$n.txt" 2>/dev/null; done ) &
+  sampler=$!
   sleep 2
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
     -resultBundlePath "build/$appearance.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building -quiet || status=1
   kill -INT $video && wait $video || true
+  kill $sampler 2>/dev/null || true
   # -quiet hides why a test failed: print each failure.
   xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '
 import json, sys
