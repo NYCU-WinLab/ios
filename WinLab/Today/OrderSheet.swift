@@ -146,7 +146,10 @@ struct DishScreen: View {
         sending = true
         Task {
             do {
-                let options = picked.values.flatMap(\.self)
+                // In the menu's order, as the portal lists a line's options.
+                let options = order.optionGroups.flatMap { group in
+                    group.values.map(\.id).filter { picked[group.id, default: []].contains($0) }
+                }
                 try await portal.send("add_bento_order_item", [
                     "orderId": order.order.id,
                     "items": [["menuItemId": dish.id, "optionValueIds": options, "quantity": 1]],

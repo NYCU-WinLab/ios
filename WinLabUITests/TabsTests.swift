@@ -18,7 +18,8 @@ final class TabsTests: XCTestCase {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        // Let the alert settle first: a tap while it animates in lands on the list under it.
+        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10), "the app opens on 聊天")
     }
 
