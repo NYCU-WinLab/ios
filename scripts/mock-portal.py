@@ -10,6 +10,7 @@ POST /test/push {"channel", "body"} sends a real push to the simulator SIM (xcru
 the portal's, so a UI test can tap a notification.
 """
 
+import base64
 import json
 import os
 import subprocess
@@ -141,7 +142,10 @@ def rich():
 
 
 CARDS = {
-    "bento": {"title": "好味便當", "detail": "雞腿飯 3、排骨飯 2", "look": "bento", "order": "o1", "open": True},
+    "bento": {"title": "好味便當", "detail": "雞腿飯 3、排骨飯 2", "look": "bento", "order": "o1", "open": True,
+              "thumb": "/bento/restaurants/r1/menu-image?v=1"},
+    "photo": {"title": "合照", "detail": "陳美玲，2 張", "look": "photo", "id": "p1", "tiles": ["p1", "p2"],
+              "liked": False, "likes": 3},
     "meeting": {"title": "週會", "detail": "B09 會議室", "look": "meeting", "starts": iso(NOW + timedelta(days=1)),
                 "ends": iso(NOW + timedelta(days=1, hours=1)), "cancelled": False, "now": iso(NOW)},
     "wiki": {"title": "聚餐須知", "detail": "集合地點、費用與報名方式"},
@@ -237,6 +241,20 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        # Card pictures: the portal serves them to the app's token; without one it sends the browser to sign in.
+        if self.path.startswith(("/gallery/media/", "/bento/restaurants/")):
+            if not self.headers.get("authorization", "").startswith("Bearer "):
+                self.send_response(307)
+                self.send_header("location", "/login")
+                self.end_headers()
+                return
+            data = base64.b64decode(PICTURES[PEOPLE[1 if self.path.startswith("/gallery") else 0]["id"]])
+            self.send_response(200)
+            self.send_header("content-type", "image/webp")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path != "/api/events":
             self.send_error(404)
             return
