@@ -30,6 +30,8 @@ enum Metrics {
     static let mapHeight: CGFloat = 140
     /// The input row of Messages: the round + and the one-line capsule share this height.
     static let inputHeight: CGFloat = 36
+    /// The widest a bubble's words run, so long messages wrap at a readable line on a wide screen.
+    static let bubbleText: CGFloat = 520
     /// The tail of the last bubble of a run.
     static let tailWidth: CGFloat = 17
     static let tailHeight: CGFloat = 16
