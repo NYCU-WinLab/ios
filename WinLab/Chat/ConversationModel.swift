@@ -110,6 +110,14 @@ final class ConversationModel {
     }
 
     /// Puts the emoji on the message, or takes the member's own back.
+    /// Sets the member's whole choice in a poll, then reads the page again for the new counts.
+    func vote(_ portal: Portal, _ message: Message, _ options: [String]) async {
+        do {
+            try await portal.send("vote_poll", ["message_id": message.id, "option_ids": options])
+            await reload(portal)
+        } catch { failed = error.localizedDescription }
+    }
+
     func react(_ portal: Portal, _ message: Message, _ emoji: String) async {
         let mine = message.reactions.contains { $0.emoji == emoji && $0.mine }
         try? await portal.send(mine ? "remove_message_reaction" : "add_message_reaction",

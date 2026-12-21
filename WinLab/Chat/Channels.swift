@@ -68,6 +68,7 @@ struct ChannelsScreen: View {
             .navigationTitle("聊天")
             .navigationDestination(for: Channel.self) { channel in
                 ConversationScreen(channel: channel)
+                    .environment(model)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

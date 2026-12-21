@@ -78,19 +78,101 @@ struct CallCard: Decodable, Hashable {
     var live: Bool { ended_at == nil && (state == "active" || state == "ringing") }
 }
 
+struct Voter: Decodable, Hashable {
+    let id: String?
+    let display_name: String
+}
+
+/// A poll in a message (body is its question), as list_messages and vote_poll give it.
+struct Poll: Decodable, Hashable {
+    struct Option: Decodable, Hashable, Identifiable {
+        let id: String
+        let text: String
+        let count: Int
+        let mine: Bool
+        let people: [Voter]?
+    }
+
+    let multiple: Bool
+    let closes_at: Date?
+    let closed: Bool
+    let voters: Int
+    let options: [Option]
+}
+
+/// A task in its message: whoever sent it or is assigned changes it on the website.
+struct MessageTask: Decodable, Hashable {
+    let status: String
+    let due_on: String?
+    let assignees: [Voter]
+}
+
+/// A lab announcement in the WinLab channel.
+struct Notice: Decodable, Hashable {
+    let id: String
+    let unread: Bool
+}
+
+/// The replies to a message, on the website's thread.
+struct Replies: Decodable, Hashable {
+    let count: Int
+}
+
+/// A portal object a message points at, drawn as a card (get_card reads it).
+struct Ref: Decodable, Hashable {
+    let kind: String
+    let id: String
+}
+
 struct Message: Decodable, Identifiable, Hashable {
     let id: String
     let seq: Int
     let thread_root_id: String?
+    let thread_title: String?
     let author: Person?
     let system: String?
     let body: String
     let deleted: Bool
     let at: Date
+    let edited_at: Date?
     let reply_to: ReplyTo?
     let attachments: [Attachment]
     let call: CallCard?
     let reactions: [Reaction]
+    let poll: Poll?
+    let task: MessageTask?
+    let announcement: Notice?
+    let replies: Replies?
+    let refs: [Ref]?
+
+    /// Fields a newer portal adds are optional: an older app still reads the page.
+    enum CodingKeys: String, CodingKey {
+        case id, seq, thread_root_id, thread_title, author, system, body, deleted, at, edited_at, reply_to, attachments,
+             call, reactions, poll, task, announcement, replies, refs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        seq = try c.decode(Int.self, forKey: .seq)
+        thread_root_id = try c.decodeIfPresent(String.self, forKey: .thread_root_id)
+        thread_title = try? c.decodeIfPresent(String.self, forKey: .thread_title)
+        author = try c.decodeIfPresent(Person.self, forKey: .author)
+        system = try c.decodeIfPresent(String.self, forKey: .system)
+        body = try c.decode(String.self, forKey: .body)
+        deleted = try c.decode(Bool.self, forKey: .deleted)
+        at = try c.decode(Date.self, forKey: .at)
+        edited_at = try? c.decodeIfPresent(Date.self, forKey: .edited_at)
+        reply_to = try c.decodeIfPresent(ReplyTo.self, forKey: .reply_to)
+        attachments = (try? c.decodeIfPresent([Attachment].self, forKey: .attachments)) ?? []
+        call = try? c.decodeIfPresent(CallCard.self, forKey: .call)
+        reactions = (try? c.decodeIfPresent([Reaction].self, forKey: .reactions)) ?? []
+        poll = try? c.decodeIfPresent(Poll.self, forKey: .poll)
+        task = try? c.decodeIfPresent(MessageTask.self, forKey: .task)
+        announcement = try? c.decodeIfPresent(Notice.self, forKey: .announcement)
+        replies = try? c.decodeIfPresent(Replies.self, forKey: .replies)
+        refs = try? c.decodeIfPresent([Ref].self, forKey: .refs)
+    }
 }
 
 struct MessagePage: Decodable {

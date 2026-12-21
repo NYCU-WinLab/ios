@@ -61,7 +61,9 @@ def channel(cid, kind, name, minutes_ago, unread=0, mentions=0, peer=None, winla
             "announcements": announcements}
 
 
+RICH = "10000000-0000-4000-8000-000000000009"
 CHANNELS = [
+    channel(RICH, "public", "聚餐", 1, unread=4),
     channel("10000000-0000-4000-8000-000000000001", "dm", PEOPLE[0]["display_name"], 3, unread=2, peer=PEOPLE[0]),
     channel("10000000-0000-4000-8000-000000000002", "public", "實驗討論", 8, unread=5),
     channel("10000000-0000-4000-8000-000000000003", "dm", PEOPLE[1]["display_name"], 25, peer=PEOPLE[1]),
@@ -74,7 +76,80 @@ CHANNELS = [
 ]
 
 
+def message(cid, seq, who, body, minutes_ago, **more):
+    out = {"id": f"3{cid[-3:]}{cid[4:-4]}{seq:04d}", "seq": seq, "thread_root_id": None, "thread_title": None,
+           "author": who, "system": None, "origin": "human", "client": None, "body": body, "refs": [],
+           "deleted": False, "at": iso(NOW - timedelta(minutes=minutes_ago)), "edited_at": None, "reply_to": None,
+           "attachments": [], "call": None, "reactions": [], "poll": None, "replies": None, "announcement": None,
+           "task": None}
+    out.update(more)
+    return out
+
+
+# The poll the UI test votes in: option ids, and the member's choice so far.
+VOTES = {"open": ["40000000-0000-4000-8000-000000000001"]}
+OPTIONS = [("40000000-0000-4000-8000-000000000001", "火鍋", 2), ("40000000-0000-4000-8000-000000000002", "燒肉", 1),
+           ("40000000-0000-4000-8000-000000000003", "拉麵", 0)]
+
+
+def voter(p):
+    return {"id": p["id"], "display_name": p["display_name"], "name": p["display_name"], "avatar": p["avatar"]}
+
+
+def rich():
+    """One message of every kind the website draws, by made-up people (issue 13, point 7)."""
+    wang, chen, lin, helper = PEOPLE
+    mine = VOTES["open"]
+    poll = {"multiple": False, "closes_at": iso(NOW + timedelta(days=1)), "closed": False,
+            "voters": 2 + len(mine),
+            "options": [{"id": oid, "text": text, "count": base + (1 if oid in mine else 0), "mine": oid in mine,
+                         "people": [voter(wang)]} for oid, text, base in OPTIONS]}
+    closed = {"multiple": True, "closes_at": iso(NOW - timedelta(hours=3)), "closed": True, "voters": 4,
+              "options": [{"id": "41000000-0000-4000-8000-000000000001", "text": "週四晚上", "count": 3,
+                           "mine": True, "people": []},
+                          {"id": "41000000-0000-4000-8000-000000000002", "text": "週五晚上", "count": 2,
+                           "mine": False, "people": []}]}
+    first = message(RICH, 3, wang, "週五聚餐吃什麼？", 120, poll=poll)
+    return [
+        message(RICH, 1, wang, "週五要聚餐嗎？", 124),
+        message(RICH, 2, wang, "我先開個投票", 123),
+        first,
+        message(RICH, 4, chen, "火鍋好！", 118, reply_to={"id": first["id"], "seq": 3, "author": "王小明",
+                "author_note": None, "text": "週五聚餐吃什麼？", "deleted": False},
+                reactions=[{"emoji": "👍", "count": 2, "mine": True}, {"emoji": "❤️", "count": 1, "mine": False}]),
+        message(RICH, 5, ME, "地點在這裡 https://maps.app.goo.gl/mock1", 40),
+        message(RICH, 6, ME, "我也會帶飲料", 39),
+        message(RICH, 7, lin, "今天的便當單", 30, refs=[{"kind": "bento", "id": "o1"}]),
+        message(RICH, 8, lin, "週會與聚餐須知", 29, refs=[{"kind": "meeting", "id": "m1"}, {"kind": "wiki", "id": "w1"}]),
+        message(RICH, 9, chen, "大家匯款後回報", 20, thread_title="整理聚餐費用",
+                task={"status": "doing", "due_on": (NOW + timedelta(days=2)).strftime("%Y-%m-%d"),
+                      "assignees": [voter(ME), voter(wang)]}, replies={"count": 3, "last_at": iso(NOW)}),
+        message(RICH, 10, helper, "**提醒**：週五 18:00 在 `B09` 集合\n- 帶學生證\n- 帶水杯", 12,
+                edited_at=iso(NOW - timedelta(minutes=10))),
+        message(RICH, 11, wang, "", 8, attachments=[{"id": "50000000-0000-4000-8000-000000000001",
+                "name": "聚餐菜單.pdf", "kind": "file", "content_type": "application/pdf", "width": None,
+                "height": None}]),
+        message(RICH, 12, chen, "下次聚餐時間", 6, poll=closed),
+        message(RICH, 13, ME, "上次的合照", 4, refs=[{"kind": "photo", "id": "p1"}]),
+        message(RICH, 14, wang, "這是聚餐頻道最新的一則訊息", 2),
+    ]
+
+
+CARDS = {
+    "bento": {"title": "好味便當", "detail": "雞腿飯 3、排骨飯 2", "look": "bento", "order": "o1", "open": True},
+    "meeting": {"title": "週會", "detail": "B09 會議室", "look": "meeting", "starts": iso(NOW + timedelta(days=1)),
+                "ends": iso(NOW + timedelta(days=1, hours=1)), "cancelled": False, "now": iso(NOW)},
+    "wiki": {"title": "聚餐須知", "detail": "集合地點、費用與報名方式"},
+}
+
+
+class Refusal(Exception):
+    pass
+
+
 def messages_of(cid):
+    if cid == RICH:
+        return rich()
     c = next(c for c in CHANNELS if c["id"] == cid)
     voices = [c["peer"], ME] if c["peer"] else PEOPLE + [ME]
     out = []
@@ -87,6 +162,9 @@ def messages_of(cid):
                     "refs": [], "deleted": False, "at": iso(at), "edited_at": None, "reply_to": None,
                     "attachments": [], "call": None,
                     "reactions": [{"emoji": "👍", "count": 2, "mine": False}] if seq % 9 == 0 else []})
+    if c["winlab"]:
+        out[57].update(thread_title="實驗室大掃除", body="週六早上 9 點大掃除，請大家準時到。",
+                       announcement={"id": "60000000-0000-4000-8000-000000000001", "unread": True, "readers": None})
     return out
 
 
@@ -100,7 +178,18 @@ def run(name, body):
         every = messages_of(body["channel_id"])
         before = body.get("before_seq")
         shown = [m for m in every if before is None or m["seq"] < before][-int(body.get("limit", 50)):]
-        return {"channel_id": body["channel_id"], "last_seq": 60, "last_read_seq": 60, "messages": shown}
+        last = every[-1]["seq"]
+        return {"channel_id": body["channel_id"], "last_seq": last, "last_read_seq": last, "messages": shown}
+    if name == "vote_poll":
+        VOTES["open"] = body.get("option_ids", [])
+        return {"ok": True}
+    if name == "get_card":
+        if body["kind"] not in CARDS:
+            raise Refusal("你看不到這張卡片")
+        return {"kind": body["kind"], "id": body["id"], "href": f"/{body['kind']}/{body['id']}",
+                "card": CARDS[body["kind"]], "object": None}
+    if name == "get_map_place":
+        return {"place": {"query": "24.7869,120.9975", "name": "工程三館", "cid": None}}
     if name in ("get_member_avatar", "get_agent_avatar"):
         picture = PICTURES.get(body.get("user_id") or body.get("agent_id"))
         if not picture:
@@ -118,8 +207,11 @@ class Handler(BaseHTTPRequestHandler):
         name = self.path.rsplit("/", 1)[-1]
         length = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
-        data = json.dumps(run(name, body), ensure_ascii=False).encode()
-        self.send_response(200)
+        try:
+            data, status = json.dumps(run(name, body), ensure_ascii=False).encode(), 200
+        except Refusal as said:
+            data, status = json.dumps({"error": str(said)}, ensure_ascii=False).encode(), 400
+        self.send_response(status)
         self.send_header("content-type", "application/json")
         self.send_header("content-length", str(len(data)))
         self.end_headers()

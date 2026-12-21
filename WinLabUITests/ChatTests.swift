@@ -52,7 +52,7 @@ final class ChatTests: XCTestCase {
         sleep(1)
         let saved = timeline.value as? String ?? ""
         XCTAssertFalse(saved.hasPrefix("newest"), "the place read back to is kept: \(saved)")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5))
         app.staticTexts["WinLab"].firstMatch.tap()
         XCTAssertTrue(middle.waitForExistence(timeout: 5))
@@ -61,14 +61,74 @@ final class ChatTests: XCTestCase {
         shot("5-come-back")
 
         // The composer: one line, then growing with the text.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back()
         app.staticTexts["王小明"].firstMatch.tap()
         let composer = app.descendants(matching: .any)["composer"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["send"].exists, "no send button without text")
         shot("6-dm")
         composer.tap()
+        // The keyboard and the list move together: the newest message stays in sight above the input.
+        sleep(1)
+        let last = app.staticTexts.matching(NSPredicate(format: "label == %@", "這是最新的一則訊息")).firstMatch
+        XCTAssertTrue(last.isHittable, "the newest message stays above the keyboard")
+        shot("6-keyboard")
         composer.typeText("one\ntwo\nthree")
+        XCTAssertTrue(app.buttons["send"].exists, "the send button shows with text")
         shot("7-composer-lines")
+
+        // An edge swipe still goes back, with the back button that carries the unread count.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5), "the edge swipe goes back")
+    }
+
+    /// Every kind of message the website draws, in a made-up channel (issue 13, point 7), and the photo sheet.
+    func testRich() {
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["聚餐"].firstMatch.waitForExistence(timeout: 10))
+        app.staticTexts["聚餐"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["這是聚餐頻道最新的一則訊息"].waitForExistence(timeout: 10))
+        sleep(2)
+        shot("8-rich-bottom")
+        let any = app.descendants(matching: .any)
+        for kind in ["card-photo", "poll", "file", "task"] {
+            XCTAssertTrue(any[kind].firstMatch.exists, "\(kind) is drawn")
+        }
+        let marked = app.scrollViews["timeline"]
+        let timeline = marked.exists ? marked : app.scrollViews.firstMatch
+        timeline.swipeDown()
+        sleep(1)
+        shot("9-rich-middle")
+        for kind in ["map", "card-bento", "card-meeting", "card-wiki"] {
+            XCTAssertTrue(any[kind].firstMatch.exists, "\(kind) is drawn")
+        }
+        timeline.swipeDown()
+        timeline.swipeDown()
+        sleep(1)
+        // One name over a run of one person's messages, not one per message.
+        let names = app.staticTexts.matching(identifier: "sender").matching(NSPredicate(format: "label == %@", "王小明"))
+        let inSight = (0..<names.count).filter { names.element(boundBy: $0).isHittable }.count
+        XCTAssertEqual(inSight, 1, "the sender's name shows once over the run")
+        shot("10-rich-top")
+        // A vote moves the count.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 1 票")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 2 票"))
+            .firstMatch.waitForExistence(timeout: 5), "the vote counts")
+        shot("11-voted")
+
+        // The + opens the photo library as a sheet in place of the keyboard.
+        app.buttons["plus"].tap()
+        sleep(2)
+        shot("12-photos")
+    }
+
+    private func back() {
+        let button = app.buttons["back"]
+        if button.exists { button.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
     }
 
     private func shot(_ name: String) {
