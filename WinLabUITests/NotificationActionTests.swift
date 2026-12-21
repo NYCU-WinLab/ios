@@ -25,6 +25,9 @@ final class NotificationActionTests: XCTestCase {
         guard reply.waitForExistence(timeout: 10) else { return dump("80-actions") }
         shot("80-actions")
         reply.tap()
+        // The keyboard's first showing may explain slide-to-type over the field.
+        let intro = springboard.buttons["Continue"]
+        if intro.waitForExistence(timeout: 3) { intro.tap() }
         springboard.typeText("reply test")
         shot("81-reply")
         let send = springboard.buttons["傳送"]
