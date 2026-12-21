@@ -467,7 +467,8 @@ struct ConversationScreen: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .circle)
-                .tapTarget(Space.tight)
+                // The touch area reaches 44 pt (Metrics.tap) around the smaller circle.
+                .tapTarget(max(0, (Metrics.tap - inputHeight) / 2))
                 .accessibilityLabel("加照片")
                 .accessibilityIdentifier("plus")
                 VStack(alignment: .leading, spacing: 0) {

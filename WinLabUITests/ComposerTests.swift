@@ -3,6 +3,7 @@ import XCTest
 /// The send button sits centred in the input capsule: the same room above, below (on one line) and at the right,
 /// at the default text size and at a large one (issue 13: Loki saw it off centre more than once). Light and dark come
 /// from scripts/ui-test.sh, which runs every test in both.
+@MainActor
 final class ComposerTests: XCTestCase {
     private let app = XCUIApplication()
     private let portal = ProcessInfo.processInfo.environment["MOCK_PORTAL"] ?? "http://127.0.0.1:8765"
