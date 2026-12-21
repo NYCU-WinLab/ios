@@ -29,10 +29,15 @@ targets:
     dependencies:
       - package: ZyxUI
       - package: LiveKit
+      - target: Share
     entitlements:
       path: WinLab/WinLab.entitlements
       properties:
         aps-environment: development
+        # Shared with the extensions: their settings (the app group) and the sign-in (the app's own keychain group,
+        # listed first so the refresh token stays where builds without extensions kept it).
+        com.apple.security.application-groups: [group.tw.winlab.app]
+        keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
     info:
       path: WinLab/Info.plist
       properties:
@@ -63,6 +68,45 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+  # Share, then WinLab, from any app: photos, files, links and text into a conversation (issue 25).
+  Share:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Share
+      - WinLab/Portal
+      - WinLab/App/DebugLaunch.swift
+      - WinLab/Chat/Avatar.swift
+    dependencies:
+      - package: ZyxUI
+    entitlements:
+      path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.tw.winlab.app]
+        keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: WinLab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # As the app: only a debug build reaches a portal on this Mac.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.share
         TARGETED_DEVICE_FAMILY: "1"
   WinLabUITests:
     type: bundle.ui-testing
