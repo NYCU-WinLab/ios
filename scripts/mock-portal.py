@@ -370,6 +370,8 @@ def messages_of(cid):
 # What the share sheet sent, for ShareTests to read at GET /test/sent.
 UPLOADS = {}
 SENT = []
+# A debug share sheet started with `-shareHold 1` waits to read what was shared while this is set (issue 30).
+HOLD = {"hold": False}
 
 
 def run(name, body):
@@ -437,7 +439,10 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
         try:
-            if self.path == "/test/reset":
+            if self.path == "/test/share-hold":
+                HOLD["hold"] = bool(body.get("hold"))
+                answer = HOLD
+            elif self.path == "/test/reset":
                 STATE.update(door=0, lines=[], to_rate=True)
                 answer = STATE
             else:
@@ -454,6 +459,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/test/state":
             return self.reply(json.dumps(STATE).encode(), "application/json")
+        if self.path == "/test/share-hold":
+            return self.reply(json.dumps(HOLD).encode(), "application/json")
         if self.path.startswith("/test/file/"):
             return self.reply(pdf("WinLab test file"), "application/pdf")
         # Card pictures: the portal serves them to the app's token; without one it sends the browser to sign in.

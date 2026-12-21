@@ -22,9 +22,7 @@ nonisolated enum Shared: Identifiable, Sendable {
     @MainActor
     static func load(_ providers: [NSItemProvider]) async -> [Shared] {
         #if DEBUG
-        if let given = DebugLaunch.value("shareDelay"), let seconds = Double(given) {
-            try? await Task.sleep(for: .seconds(seconds))
-        }
+        await holdForTests()
         #endif
         var out: [Shared] = []
         for provider in providers {
@@ -90,3 +88,23 @@ nonisolated extension UIImage {
         return UIGraphicsImageRenderer(size: target, format: format).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
     }
 }
+
+#if DEBUG
+extension Shared {
+    /// UI tests start the app with `-shareHold 1`: the share sheet then waits to read what was shared until the mock
+    /// portal lets go (POST /test/share-hold), so the test sees the composer before the items, at any machine speed.
+    @MainActor
+    static func holdForTests() async {
+        guard DebugLaunch.value("shareHold") == "1", let base = DebugLaunch.value("portal"),
+              let url = URL(string: base + "/test/share-hold")
+        else { return }
+        struct Hold: Decodable { let hold: Bool }
+        for _ in 0..<120 {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let hold = try? JSONDecoder().decode(Hold.self, from: data), hold.hold
+            else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+    }
+}
+#endif
