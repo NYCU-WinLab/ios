@@ -26,8 +26,9 @@ for appearance in ${APPEARANCES:-light}; do  # DIAG: light only
   xcrun simctl io "$SIM" recordVideo --force "$out/run.mov" &
   video=$!
   # DIAG: stacks of the app every 20 s, to see what holds the main thread (removed before merging).
-  ( n=0; while sleep 20; do n=$((n+1)); pid=$(pgrep -x WinLab | head -1)
-      [ -n "$pid" ] && sample "$pid" 2 -mayDie > "$out/sample-$n.txt" 2>/dev/null; done ) &
+  ( set +e; n=0; while sleep 20; do n=$((n+1)); pid=$(pgrep -x WinLab | head -1)
+      ps -axo pid,comm | grep -i winlab > "$out/ps-$n.txt"
+      if [ -n "$pid" ]; then sample "$pid" 3 -mayDie -file "$out/sample-$n.txt" >/dev/null 2>&1; fi; done ) &
   sampler=$!
   sleep 2
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
