@@ -181,13 +181,13 @@ final class ChatTests: XCTestCase {
         done.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         sleep(1)
-        menu.tap()
+        menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(done.waitForExistence(timeout: 3), "a downloaded file opens again at once")
         done.tap()
         let gone = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "舊名單")).firstMatch
         XCTAssertTrue(gone.waitForExistence(timeout: 5))
         sleep(1)
-        gone.tap()
+        gone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let reason = app.staticTexts.matching(identifier: "file-error").firstMatch
         XCTAssertTrue(reason.waitForExistence(timeout: 10), "a refused file says why")
         XCTAssertTrue(reason.label.contains("找不到這個檔案"), reason.label)

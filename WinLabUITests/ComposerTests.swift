@@ -38,15 +38,11 @@ final class ComposerTests: XCTestCase {
         let send = app.buttons["send"]
         XCTAssertTrue(send.waitForExistence(timeout: 5), "the send button shows with text")
         sleep(1)
-        let input = app.descendants(matching: .any)["input"].firstMatch
-        XCTAssertTrue(input.exists, "the capsule is found")
-        // Frames tell the capsule: the one-line field is as high as it (top and bottom). The send button's frame is
-        // its touch area, larger than the circle and reaching past the capsule by the same amount on every side, which
-        // also widens the capsule's own frame to the right; take that overflow off.
-        let field = composer.frame, touch = send.frame
-        let overflow = (touch.height - field.height) / 2
-        let capsule = CGRect(x: input.frame.minX, y: field.minY,
-                             width: input.frame.width - overflow, height: field.height)
+        // The capsule as drawn (a debug-only marker on its background): the send button's own frame is its touch
+        // area, larger than the circle, and widens the frame of "input" too.
+        let edge = app.descendants(matching: .any)["capsule-edge"].firstMatch
+        XCTAssertTrue(edge.exists, "the capsule is found")
+        let capsule = edge.frame, touch = send.frame
         // The circle is what the member sees: its blue pixels in the touch area.
         guard let circle = Self.blue(in: send.screenshot().image, at: touch) else {
             return XCTFail("no blue circle in the send button")

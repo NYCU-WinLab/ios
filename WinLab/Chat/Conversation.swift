@@ -527,6 +527,13 @@ struct ConversationScreen: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("input")
+                #if DEBUG
+                // The capsule's own edge for ComposerTests: the send button's touch area reaches past it, so the
+                // frame of "input" is larger than what is drawn. Debug builds only; the release has no such element.
+                .background {
+                    Color.clear.accessibilityElement().accessibilityIdentifier("capsule-edge")
+                }
+                #endif
                 .glassEffect(.regular.interactive(),
                              in: .rect(cornerRadius: inputHeight / 2, style: .continuous))
                 .animation(.snappy, value: ready)
