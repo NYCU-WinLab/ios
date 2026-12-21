@@ -11,7 +11,8 @@ struct ShareScreen: View {
 
     @State private var portal = Portal(auth: Auth())
     @State private var channels: [Channel]?
-    @State private var items: [Shared] = []
+    /// What was shared, nil until every item is read.
+    @State private var items: [Shared]?
     @State private var failed: String?
     @State private var query = ""
 
@@ -100,18 +101,29 @@ struct ShareRow: View {
 struct ShareCompose: View {
     @Environment(Portal.self) private var portal
     let channel: Channel
-    let items: [Shared]
+    /// Nil while the shared items are still being read.
+    let items: [Shared]?
     let done: () -> Void
 
     @State private var text = ""
     @State private var sending = false
+    @State private var filled = false
     @State private var failed: String?
 
-    private var files: [Shared] { items.filter { if case .file = $0 { true } else { false } } }
+    private var files: [Shared] { (items ?? []).filter { if case .file = $0 { true } else { false } } }
 
     var body: some View {
         Form {
-            if !files.isEmpty {
+            if items == nil {
+                Section {
+                    HStack(spacing: Space.small) {
+                        ProgressView()
+                        Text("正在讀取分享的內容").foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("正在讀取分享的內容")
+                }
+            } else if !files.isEmpty {
                 Section {
                     ScrollView(.horizontal) {
                         HStack(spacing: Space.small) {
@@ -135,21 +147,29 @@ struct ShareCompose: View {
             ToolbarItem(placement: .confirmationAction) {
                 if sending { ProgressView() } else {
                     Button("傳送") { Task { await send() } }
-                        .disabled(files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(items == nil
+                            || files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .onAppear {
-            if text.isEmpty {
-                text = items.compactMap { if case .words(let words) = $0 { words } else { nil } }.joined(separator: "\n")
-            }
-        }
+        .onAppear(perform: fill)
+        .onChange(of: items == nil) { fill() }
         .alert(failed ?? "", isPresented: Binding(get: { failed != nil }, set: { _ in failed = nil })) {
             Button("好") {}
         }
     }
 
+    /// The shared text or link goes in the field once read, before anything the member typed meanwhile.
+    private func fill() {
+        guard let items, !filled else { return }
+        filled = true
+        let words = items.compactMap { if case .words(let words) = $0 { words } else { nil } }.joined(separator: "\n")
+        guard !words.isEmpty else { return }
+        text = text.isEmpty ? words : words + "\n" + text
+    }
+
     private func send() async {
+        guard items != nil else { return }
         sending = true
         defer { sending = false }
         do {
