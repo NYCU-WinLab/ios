@@ -15,14 +15,10 @@ struct ConversationScreen: View {
     @FocusState private var typing: Bool
     private static let quick = ["👍", "❤️", "😂", "😮", "🙏"]
 
-    /// Where the timeline is: the newest message, or where the member left this conversation before. A typed
-    /// position, so it follows the messages' ids as the member scrolls.
+    /// Where the timeline opens: the newest message, or where the member left this conversation before.
     @State private var position: ScrollPosition
     /// The lowest message in sight, as the timeline reports it.
     @State private var lowestInSight: String?
-    #if DEBUG
-    @State private var scrollLog = ""
-    #endif
 
     init(channel: Channel) {
         let model = Conversations.shared.model(for: channel)
@@ -111,10 +107,6 @@ struct ConversationScreen: View {
             lowestInSight = visible.last { $0 != "end" }
         }
         .onScrollPhaseChange { _, phase in
-            #if DEBUG
-            scrollLog = "phase=\(phase) user=\(position.isPositionedByUser) bottom=\(model.atBottom) "
-                + "id=\(position.viewID(type: String.self) ?? "nil") seen=\(lowestInSight ?? "nil")"
-            #endif
             guard phase == .idle else { return }
             model.readingAt = model.atBottom ? nil : lowestInSight
         }
@@ -128,7 +120,8 @@ struct ConversationScreen: View {
             withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
         }
         #if DEBUG
-        .accessibilityValue("\(model.readingAt ?? "newest") | \(scrollLog)")
+        // UI tests read where the conversation would open again.
+        .accessibilityValue(model.readingAt ?? "newest")
         #endif
         .accessibilityIdentifier("timeline")
     }

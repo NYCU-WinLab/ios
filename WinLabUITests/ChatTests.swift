@@ -56,8 +56,6 @@ final class ChatTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5))
         app.staticTexts["WinLab"].firstMatch.tap()
         XCTAssertTrue(middle.waitForExistence(timeout: 5))
-        sleep(1)
-        print("SCROLL back:", app.scrollViews["timeline"].value as? String ?? "?")
         XCTAssertTrue(middle.isHittable, "coming back keeps the place")
         XCTAssertFalse(newest.exists && newest.isHittable, "coming back does not jump to the newest")
         shot("5-come-back")
