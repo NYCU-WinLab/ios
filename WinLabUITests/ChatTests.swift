@@ -183,9 +183,10 @@ final class ChatTests: XCTestCase {
         shot("18-file-preview")
         done.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        sleep(1)
+        // Let Quick Look's closing animation end first.
+        sleep(2)
         menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(done.waitForExistence(timeout: 3), "a downloaded file opens again at once")
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "a downloaded file opens again at once")
         done.tap()
         let gone = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "舊名單")).firstMatch
         XCTAssertTrue(gone.waitForExistence(timeout: 5))

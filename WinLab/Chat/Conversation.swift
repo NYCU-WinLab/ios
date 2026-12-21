@@ -334,7 +334,11 @@ struct ConversationScreen: View {
             ForEach(refs, id: \.self) { ref in ObjectCard(message: message.id, ref: ref, fallback: web) }
             ForEach(files) { file in
                 FileCard(file: file, state: FileDownloads.shared.state(file)) {
-                    FileDownloads.shared.open(file, portal: portal) { previewing = $0 }
+                    FileDownloads.shared.open(file, portal: portal) { url in
+                        // Cleared first: the same file again is a change, so Quick Look opens it again.
+                        previewing = nil
+                        Task { previewing = url }
+                    }
                 }
             }
             if message.edited_at != nil && !message.deleted {
