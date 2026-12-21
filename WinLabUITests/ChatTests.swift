@@ -199,11 +199,17 @@ final class ChatTests: XCTestCase {
     }
 
     /// Closes Quick Look. A tap on its close button while the preview still loads does nothing, and the file card
-    /// stays in the tree under the preview, so wait until the button is gone and tap again when it is not.
+    /// stays in the tree under the preview. The button also leaves the tree for a moment when Quick Look rebuilds its
+    /// bar as the file loads, so Quick Look counts as closed only once the button stays gone for 2 seconds.
     private func close(_ done: XCUIElement) {
         for _ in 0..<3 {
-            done.tap()
-            if done.waitForNonExistence(timeout: 3) { return }
+            if done.waitForExistence(timeout: 2) { done.tap() }
+            var gone = 0
+            for _ in 0..<5 {
+                sleep(1)
+                gone = done.exists ? 0 : gone + 1
+                if gone == 2 { return }
+            }
         }
         XCTFail("Quick Look closes")
     }
