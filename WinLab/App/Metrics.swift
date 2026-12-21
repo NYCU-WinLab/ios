@@ -32,18 +32,18 @@ enum Metrics {
     static let inputHeight: CGFloat = 36
     /// The widest a bubble's words run, so long messages wrap at a readable line on a wide screen.
     static let bubbleText: CGFloat = 520
-    /// The dot beside a conversation with messages not read, and the smallest width of its count.
-    static let unreadDot: CGFloat = 10
+    /// The smallest width of a conversation's unread count.
     static let unreadCount: CGFloat = 22
-    /// The tail of the last bubble of a run.
-    static let tailWidth: CGFloat = 17
-    static let tailHeight: CGFloat = 16
     /// The send button inside the capsule.
     static let sendButton: CGFloat = 28
     /// The capsule grows to this many lines, then scrolls.
     static let composerLines = 6
     /// The picture of the conversation at the top, over its name.
-    static let headerAvatar: CGFloat = 36
+    static let headerAvatar: CGFloat = 56
+    /// How far the name's pill rises over the bottom of the header picture.
+    static let headerOverlap: CGFloat = 10
+    /// How far the header's picture sits below the middle of the bar.
+    static let headerDrop: CGFloat = 16
     /// The photo library sheet that opens in place of the keyboard.
     static let pickerHeight: CGFloat = 340
     /// How near the end of the timeline still counts as reading the newest message.

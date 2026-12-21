@@ -121,10 +121,6 @@ struct ChannelRow: View {
 
     var body: some View {
         HStack(spacing: Space.medium) {
-            Circle()
-                .fill(unread ? Color("Brand") : .clear)
-                .frame(width: Metrics.unreadDot, height: Metrics.unreadDot)
-                .accessibilityHidden(true)
             if channel.isDM {
                 Avatar(person: channel.peer)
             } else {
@@ -146,7 +142,7 @@ struct ChannelRow: View {
             }
             Spacer(minLength: 0)
             if channel.shownUnread > 0 {
-                // As in Messages, in WinLab's primary colour: the count of messages not read.
+                // The count of messages not read, in WinLab's primary colour.
                 Text(channel.shownUnread, format: .number)
                     .font(.footnote.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.white)
