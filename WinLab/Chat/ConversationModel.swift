@@ -37,9 +37,18 @@ final class ConversationModel {
     /// The newest page, read again whole: also catches edits, deletions and reactions on what is on screen.
     func reload(_ portal: Portal) async {
         do {
+            let limit = max(50, min(messages.count, 200))
             let page = try await portal.run(
-                "list_messages", ["channel_id": channel.id, "limit": max(50, min(messages.count, 200))],
+                "list_messages", ["channel_id": channel.id, "limit": limit],
                 as: MessagePage.self)
+            // A full page that starts after the kept messages end leaves a gap: forget the kept ones and start
+            // again from this page, with older messages still to load.
+            if let kept = messages.last?.seq, let first = page.messages.first?.seq,
+               page.messages.count >= limit, first > kept + 1 {
+                messages = []
+                hasOlder = true
+                readingAt = nil
+            }
             let older = messages.filter { $0.seq < (page.messages.first?.seq ?? 0) }
             let merged = older + page.messages
             // The first page appears as it is, with no animation: the timeline opens on it.
