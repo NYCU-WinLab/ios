@@ -40,28 +40,14 @@ struct MainTabs: View {
         .onChange(of: open) { _, id in if id != nil { place = .chat } }
     }
 
-    /// A tab shows its symbol only, as Instagram does: outlined, filled when chosen. The name stays for VoiceOver.
-    @ViewBuilder private func icon(_ name: String, _ symbol: String, _ tab: Place) -> some View {
+    /// A tab shows its symbol only, as Instagram does: outlined, filled when chosen, drawn at Metrics.tabIcon.
+    /// A plain SwiftUI image is drawn at the bar's own size and always filled, so the symbol goes in as a UIImage.
+    /// The name stays for VoiceOver.
+    private func icon(_ name: String, _ symbol: String, _ tab: Place) -> some View {
         let shown = place == tab ? symbol + ".fill" : symbol
-        switch Self.style {
-        case "a":
-            Label(name, systemImage: shown).labelStyle(.iconOnly)
-        case "b":
-            Image(systemName: shown).accessibilityLabel(name)
-        default:
-            Image(uiImage: UIImage(systemName: shown, withConfiguration: UIImage.SymbolConfiguration(
-                pointSize: Metrics.tabIcon, weight: .regular)) ?? UIImage())
-                .renderingMode(.template)
-                .accessibilityLabel(name)
-        }
-    }
-
-    /// Debug builds compare ways of drawing the icons (`-tabStyle a|b|c`).
-    private static var style: String {
-        #if DEBUG
-        DebugLaunch.value("tabStyle") ?? "c"
-        #else
-        "c"
-        #endif
+        return Image(uiImage: UIImage(systemName: shown, withConfiguration: UIImage.SymbolConfiguration(
+            pointSize: Metrics.tabIcon, weight: .regular)) ?? UIImage())
+            .renderingMode(.template)
+            .accessibilityLabel(name)
     }
 }
