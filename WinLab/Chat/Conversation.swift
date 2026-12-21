@@ -146,6 +146,10 @@ struct ConversationScreen: View {
         // scrolling to the bottom edge never shifts it sideways.
         .contentMargins(.horizontal, Space.medium, for: .scrollContent)
         .scrollPosition($position, anchor: .bottom)
+        // The place set in init is not kept by a plain stack on its first layout: set it again as it appears.
+        .onAppear {
+            if let id = model.readingAt { position.scrollTo(id: id, anchor: .bottom) }
+        }
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
         .onScrollGeometryChange(for: Bool.self) { geometry in
