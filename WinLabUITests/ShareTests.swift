@@ -23,9 +23,10 @@ final class ShareTests: XCTestCase {
             photos.buttons[label].tap()
         }
         // A photo of the library grid (the simulator's sample photos).
-        let photo = photos.images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 20), "Photos shows its sample photos")
-        photo.tap()
+        // The grid reports its cells as not hittable: tap the newest photo (the last, nearest the bottom) where it is.
+        let grid = photos.images.matching(identifier: "PXGGridLayout-Info")
+        XCTAssertTrue(grid.firstMatch.waitForExistence(timeout: 20), "Photos shows its sample photos")
+        grid.element(boundBy: grid.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let share = photos.buttons["Share"]
         guard share.waitForExistence(timeout: 10) else { return dump("71-photos") }
         share.tap()
