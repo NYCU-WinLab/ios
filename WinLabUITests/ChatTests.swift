@@ -123,11 +123,12 @@ final class ChatTests: XCTestCase {
         let flipped = NSPredicate(format: chosen ? "NOT (label ENDSWITH %@)" : "label ENDSWITH %@", "已選")
         expectation(for: flipped, evaluatedWith: option)
         waitForExpectations(timeout: 5)
+        sleep(1)
         shot("11-voted")
 
         // The + opens the photo library as a sheet in place of the keyboard.
         app.buttons["plus"].tap()
-        sleep(2)
+        sleep(6)
         shot("12-photos")
     }
 
