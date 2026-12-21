@@ -41,7 +41,7 @@ struct Bubble<Content: View>: View {
 
 /// The tail of Messages, in a box of `Metrics.tailWidth` by `Metrics.tailHeight` at the bubble's bottom corner: out of the corner and back
 /// under the bubble.
-struct BubbleShape: Shape {
+nonisolated struct BubbleShape: Shape {
     let side: Side
     /// The width the tail takes beside the bubble.
     static let tailRoom: CGFloat = 5
