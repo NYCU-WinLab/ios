@@ -20,7 +20,7 @@ settings:
     # Set by scripts/dev.sh from the keychain; CI builds for the simulator without signing.
     DEVELOPMENT_TEAM: ${WINLAB_TEAM}
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   WinLab:
     type: application

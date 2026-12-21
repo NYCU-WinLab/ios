@@ -13,7 +13,8 @@ final class ChatTests: XCTestCase {
     }
 
     func testSignIn() {
-        app.launchArguments = ["-portal", portal]
+        // An empty token clears the one an earlier test left (debug builds keep it for launches from a notification).
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", ""]
         app.launch()
         XCTAssertTrue(app.buttons["登入"].waitForExistence(timeout: 10))
         shot("0-sign-in")
