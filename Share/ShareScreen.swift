@@ -44,14 +44,15 @@ struct ShareScreen: View {
         .environment(portal)
         .task {
             guard portal.auth.signedIn else { return }
-            async let loaded = Shared.load(providers)
+            // Read what was shared while the list loads (a task on the main actor, as the providers are).
+            let loaded = Task { await Shared.load(providers) }
             do {
                 let list = try await portal.run("list_channels", as: ChannelList.self)
                 channels = list.channels.sorted { ($0.last_at ?? .distantPast) > ($1.last_at ?? .distantPast) }
             } catch {
                 failed = error.localizedDescription
             }
-            items = await loaded
+            items = await loaded.value
         }
     }
 
