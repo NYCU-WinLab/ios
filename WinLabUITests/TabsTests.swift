@@ -10,6 +10,10 @@ final class TabsTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
+    }
+
+    /// A fresh mock (nothing ordered, the door never opened) and the app on 聊天.
+    private func start() {
         mock("POST", "/test/reset")
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
@@ -19,6 +23,7 @@ final class TabsTests: XCTestCase {
     }
 
     func testToday() {
+        start()
         tab("今天")
         XCTAssertTrue(app.staticTexts["實驗室週會"].waitForExistence(timeout: 10), "today's meetings")
         XCTAssertTrue(app.staticTexts["好味便當"].exists, "today's lunch order")
@@ -64,6 +69,7 @@ final class TabsTests: XCTestCase {
     }
 
     func testCloud() {
+        start()
         tab("雲端")
         XCTAssertTrue(app.staticTexts["5G 專題"].waitForExistence(timeout: 10), "project folders")
         XCTAssertTrue(app.staticTexts["週報.pdf"].exists, "my files")
@@ -90,6 +96,7 @@ final class TabsTests: XCTestCase {
     }
 
     func testMe() {
+        start()
         tab("我")
         XCTAssertTrue(app.staticTexts["測試帳號"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["登出"].exists)
@@ -99,6 +106,7 @@ final class TabsTests: XCTestCase {
 
     /// A conversation keeps the Messages look: no tab bar under the composer, and back brings it again.
     func testConversationHidesTabs() {
+        start()
         shot("10-chat-tabs")
         app.staticTexts["實驗討論"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 10))
