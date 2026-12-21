@@ -12,7 +12,9 @@ import UserNotifications
 final class Push: NSObject {
     weak var portal: Portal?
     weak var calls: Calls?
-    var openChannel: ((String) -> Void)?
+    /// Set by the screen. A tap that launches the app can come first: the channel waits here until then.
+    var openChannel: ((String) -> Void)? { didSet { if let pending { open(pending) } } }
+    private var pending: String?
     var failed = false
     var alertToken: String? { didSet { Task { await register() } } }
     private var registered: String?
@@ -20,6 +22,12 @@ final class Push: NSObject {
     private var device: String? {
         get { UserDefaults.standard.string(forKey: "push.device") }
         set { UserDefaults.standard.set(newValue, forKey: "push.device") }
+    }
+
+    private func open(_ channel: String) {
+        guard let openChannel else { pending = channel; return }
+        pending = nil
+        openChannel(channel)
     }
 
     /// Asks for permission (iOS asks only the first time) and registers for remote notifications.
@@ -88,21 +96,26 @@ final class Push: NSObject {
     }()
 }
 
-extension Push: UNUserNotificationCenterDelegate {
+/// On the main actor, in the completion handler form: UIKit asserts that the handler of a tap runs on the main
+/// thread, and the async form calls it from whatever thread its task ends on (#16).
+extension Push: @MainActor UNUserNotificationCenterDelegate {
     /// In the app, a notification still shows as a banner; the list refreshes by itself.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
-        async -> UNNotificationPresentationOptions
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void)
     {
-        [.banner, .sound, .list]
+        completionHandler([.banner, .sound, .list])
     }
 
     /// A tap opens the channel the notification is about (its url is /chat/<channel id>...).
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void)
+    {
         let url = response.notification.request.content.userInfo["url"] as? String ?? ""
         let parts = url.split(separator: "/").map(String.init)
-        guard let index = parts.firstIndex(of: "chat"), index + 1 < parts.count else { return }
-        let channel = String(parts[index + 1].prefix(36))
-        await MainActor.run { openChannel?(channel) }
+        if let index = parts.firstIndex(of: "chat"), index + 1 < parts.count {
+            open(String(parts[index + 1].prefix(36)))
+        }
+        completionHandler()
     }
 }
 

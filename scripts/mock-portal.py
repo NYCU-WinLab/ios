@@ -5,9 +5,14 @@ Made-up people and messages only, so no member's words or picture ever lands in 
 actions the app calls with the shapes of portal contract/actions.json, and keeps /api/events open with nothing on it.
 
     python3 scripts/mock-portal.py [port]     # default 8765
+
+POST /test/push {"channel", "body"} sends a real push to the simulator SIM (xcrun simctl push), shaped as
+the portal's, so a UI test can tap a notification.
 """
 
 import json
+import os
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -202,13 +207,22 @@ def run(name, body):
     return {"ok": True}
 
 
+def push(body):
+    payload = {"aps": {"alert": {"title": "WinLab", "body": body["body"]}, "sound": "default"},
+               "url": f"/chat/{body['channel']}"}
+    sent = subprocess.run(["xcrun", "simctl", "push", os.environ["SIM"], "tw.winlab.app", "-"],
+                          input=json.dumps(payload).encode(), capture_output=True)
+    return {"ok": sent.returncode == 0, "error": sent.stderr.decode()}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         name = self.path.rsplit("/", 1)[-1]
         length = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
         try:
-            data, status = json.dumps(run(name, body), ensure_ascii=False).encode(), 200
+            answer = push(body) if self.path == "/test/push" else run(name, body)
+            data, status = json.dumps(answer, ensure_ascii=False).encode(), 200
         except Refusal as said:
             data, status = json.dumps({"error": str(said)}, ensure_ascii=False).encode(), 400
         self.send_response(status)

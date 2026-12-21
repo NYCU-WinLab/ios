@@ -47,6 +47,8 @@ struct ConversationScreen: View {
             composer
         }
         .navigationBarBackButtonHidden()
+        // Drawn by the centred picture and pill; the title still names the screen for VoiceOver and the tests.
+        .navigationTitle(model.channel.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { header }
         .overlay {
