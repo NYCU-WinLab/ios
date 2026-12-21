@@ -5,7 +5,7 @@ import ZyxUI
 // right in WinLab's primary colour where Messages is green, and a tail on the last bubble of a run.
 
 /// Who wrote a bubble: the member reading, on the right, or anyone else, on the left.
-enum Side { case mine, theirs }
+nonisolated enum Side { case mine, theirs }
 
 struct Bubble<Content: View>: View {
     let side: Side
