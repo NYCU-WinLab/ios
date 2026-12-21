@@ -106,16 +106,33 @@ extension Push: @MainActor UNUserNotificationCenterDelegate {
         completionHandler([.banner, .sound, .list])
     }
 
-    /// A tap opens the channel the notification is about (its url is /chat/<channel id>...).
+    /// A tap opens the channel the notification is about. 回覆 sends the typed line and 標為已讀 marks it read, both
+    /// in the background; the system gets its completion only when the portal has answered.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void)
     {
-        let url = response.notification.request.content.userInfo["url"] as? String ?? ""
-        let parts = url.split(separator: "/").map(String.init)
-        if let index = parts.firstIndex(of: "chat"), index + 1 < parts.count {
-            open(String(parts[index + 1].prefix(36)))
+        let content = response.notification.request.content
+        guard let message = ChatNotification.Message(content.userInfo) else { return completionHandler() }
+        switch response.actionIdentifier {
+        case ChatNotification.reply:
+            let text = ((response as? UNTextInputNotificationResponse)?.userText ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let portal, !text.isEmpty else { return completionHandler() }
+            Task { @MainActor in
+                do { try await ChatNotification.send(text, to: message, portal: portal) }
+                catch { ChatNotification.failed(text, original: content, reason: error.localizedDescription) }
+                completionHandler()
+            }
+        case ChatNotification.read:
+            guard let portal else { return completionHandler() }
+            Task { @MainActor in
+                try? await ChatNotification.markRead(message, portal: portal)
+                completionHandler()
+            }
+        default:
+            open(message.channel)
+            completionHandler()
         }
-        completionHandler()
     }
 }
 
