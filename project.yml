@@ -34,9 +34,8 @@ targets:
       path: WinLab/WinLab.entitlements
       properties:
         aps-environment: development
-        # Shared with the extensions: their settings (the app group) and the sign-in (the app's own keychain group,
-        # listed first so the refresh token stays where builds without extensions kept it).
-        com.apple.security.application-groups: [group.tw.winlab.app]
+        # Shared with the extensions: the sign-in, in the app's own keychain group, so the refresh token stays where
+        # builds without extensions kept it.
         keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
     info:
       path: WinLab/Info.plist
@@ -83,7 +82,6 @@ targets:
     entitlements:
       path: Share/Share.entitlements
       properties:
-        com.apple.security.application-groups: [group.tw.winlab.app]
         keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
     info:
       path: Share/Info.plist

@@ -105,29 +105,31 @@ final class Auth {
 /// list the app's own keychain group first (`keychain-access-groups`), so the item stays where the app kept it before
 /// it had extensions and every target reads the same one.
 enum Keychain {
-    static let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "tw.winlab.app",
-        kSecAttrAccount as String: "refresh-token",
-    ]
+    static func query(_ account: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "tw.winlab.app",
+            kSecAttrAccount as String: account,
+        ]
+    }
 
-    static func read() -> String? {
+    static func read(_ account: String = "refresh-token") -> String? {
         var item: CFTypeRef?
-        var q = query
+        var q = query(account)
         q[kSecReturnData as String] = true
         guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    static func write(_ token: String) {
-        delete()
-        var q = query
-        q[kSecValueData as String] = Data(token.utf8)
+    static func write(_ value: String, _ account: String = "refresh-token") {
+        delete(account)
+        var q = query(account)
+        q[kSecValueData as String] = Data(value.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(q as CFDictionary, nil)
     }
 
-    static func delete() { SecItemDelete(query as CFDictionary) }
+    static func delete(_ account: String = "refresh-token") { SecItemDelete(query(account) as CFDictionary) }
 }
 
 extension Data {
