@@ -7,6 +7,7 @@
 - **No API of our own.** Every read and write is a portal action (`Portal.run`). When the app needs something the portal lacks, add the action to the portal for the website, the API and MCP alike.
 - **The signing team never goes in the repo.** The scripts read `WINLAB_TEAM`. The APNs key and the App Store Connect key stay in kilo-secrets.
 - **The conversation looks like Apple's Messages** (issue 13), with WinLab's primary colour (`Brand`) where Messages is green: bubbles in runs as plain rounded rectangles (no tail), a small round + and a one-line capsule, the picture and name centred at the top. The website's chat says what exists (kinds of message, sections, rules). Spacing uses the ZyxUI tokens (`Space`, `Corner`, `Control`); no hint text.
+- **A file from a message opens in the app**: a tap downloads it with the member's token from the portal's chat file route (`/chat/files/<id>/full`, the website's own, so the channel is checked each time) and previews it in Quick Look, whose share button saves it to Files. The file's address is never handed to another app.
 - **UI copy** is Traditional Chinese. It uses no dash and no middle dot.
 
 ## Test against a sandbox portal

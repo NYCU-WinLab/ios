@@ -1,4 +1,5 @@
 import PhotosUI
+import QuickLook
 import SwiftUI
 import ZyxUI
 
@@ -19,6 +20,8 @@ struct ConversationScreen: View {
     @State private var images: [UIImage] = []
     @State private var replyTo: Message?
     @State private var viewing: UIImage?
+    /// A file from a message, downloaded, in Quick Look (its share button saves it to Files).
+    @State private var previewing: URL?
     @State private var picking = false
     @State private var details = false
     @FocusState private var typing: Bool
@@ -81,6 +84,7 @@ struct ConversationScreen: View {
             }
         }
         .sheet(isPresented: $picking) { picker }
+        .quickLookPreview($previewing)
         .sheet(isPresented: $details) { ConversationDetails(channel: model.channel) }
         .fullScreenCover(item: Binding(get: { viewing.map(Viewed.init) }, set: { viewing = $0?.image })) { viewed in
             PhotoViewer(image: viewed.image)
@@ -328,7 +332,11 @@ struct ConversationScreen: View {
             }
             ForEach(maps, id: \.self) { link in MapCard(link: link) }
             ForEach(refs, id: \.self) { ref in ObjectCard(message: message.id, ref: ref, fallback: web) }
-            ForEach(files) { file in FileCard(file: file) { openURL(web) } }
+            ForEach(files) { file in
+                FileCard(file: file, state: FileDownloads.shared.state(file)) {
+                    FileDownloads.shared.open(file, portal: portal) { previewing = $0 }
+                }
+            }
             if message.edited_at != nil && !message.deleted {
                 Text("已編輯").font(.caption2).foregroundStyle(.secondary).padding(.horizontal, Space.small)
             }

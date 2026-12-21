@@ -158,6 +158,41 @@ final class ChatTests: XCTestCase {
         shot("14-read")
     }
 
+    /// A file card downloads the file with the member's token and previews it in Quick Look, whose share button saves
+    /// it to Files; a second tap opens the copy at once; a file the portal refuses says why on its card.
+    func testFilePreview() {
+        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["聚餐"].firstMatch.waitForExistence(timeout: 10))
+        open("聚餐")
+        let menu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "聚餐菜單")).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "the file card shows")
+        sleep(1)
+        menu.tap()
+        let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "完成"])).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Quick Look opens the downloaded file")
+        let share = app.buttons.matching(NSPredicate(format: "label IN %@", ["Share", "分享"])).firstMatch
+        XCTAssertTrue(share.exists, "Quick Look offers its share button (Save to Files)")
+        sleep(1)
+        shot("18-file-preview")
+        done.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        sleep(1)
+        menu.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "a downloaded file opens again at once")
+        done.tap()
+        let gone = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "舊名單")).firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 5))
+        sleep(1)
+        gone.tap()
+        let reason = app.staticTexts.matching(identifier: "file-error").firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "a refused file says why")
+        XCTAssertTrue(reason.label.contains("找不到這個檔案"), reason.label)
+        shot("19-file-refused")
+    }
+
     /// Long messages (zyx-tw/app's ParagraphSample word for word, then paragraphs and a numbered list) for how a
     /// bubble sets its words, against the Kilo app's picture of the same text.
     func testLongMessages() {

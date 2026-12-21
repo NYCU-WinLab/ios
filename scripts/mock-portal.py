@@ -105,6 +105,30 @@ def voter(p):
     return {"id": p["id"], "display_name": p["display_name"], "name": p["display_name"], "avatar": p["avatar"]}
 
 
+# The chat file route (/chat/files/<id>/full): the menu is a one-page PDF; the other file is gone (404).
+MENU_FILE = "50000000-0000-4000-8000-000000000001"
+MISSING_FILE = "50000000-0000-4000-8000-000000000002"
+
+
+def pdf(text):
+    """A one-page PDF that says `text`, with a correct cross-reference table."""
+    stream = f"BT /F1 36 Tf 72 700 Td ({text}) Tj ET".encode()
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+               b"/Resources << /Font << /F1 5 0 R >> >> >>",
+               b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for n, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+    start = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, start)
+    return bytes(out)
+
+
 def rich():
     """One message of every kind the website draws, by made-up people (issue 13, point 7)."""
     wang, chen, lin, helper = PEOPLE
@@ -137,7 +161,9 @@ def rich():
                 edited_at=iso(NOW - timedelta(minutes=10))),
         message(RICH, 11, wang, "", 8, attachments=[{"id": "50000000-0000-4000-8000-000000000001",
                 "name": "聚餐菜單.pdf", "kind": "file", "content_type": "application/pdf", "width": None,
-                "height": None}]),
+                "height": None}, {"id": MISSING_FILE, "name": "舊名單.docx", "kind": "file",
+                "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "width": None, "height": None}]),
         message(RICH, 12, chen, "下次聚餐時間", 6, poll=closed),
         message(RICH, 13, ME, "上次的合照", 4, refs=[{"kind": "photo", "id": "p1"}]),
         message(RICH, 14, wang, "這是聚餐頻道最新的一則訊息", 2),
@@ -289,6 +315,21 @@ class Handler(BaseHTTPRequestHandler):
             data = base64.b64decode(PICTURES[PEOPLE[1 if self.path.startswith("/gallery") else 0]["id"]])
             self.send_response(200)
             self.send_header("content-type", "image/webp")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        # Chat files: the app's token only, as the portal's mediaActor; the bytes as a download.
+        if self.path.startswith("/chat/files/"):
+            if not self.headers.get("authorization", "").startswith("Bearer "):
+                self.send_error(401)
+                return
+            if self.path != f"/chat/files/{MENU_FILE}/full":
+                self.send_error(404)
+                return
+            data = pdf("Hot pot 500, BBQ 650")
+            self.send_response(200)
+            self.send_header("content-type", "application/octet-stream")
             self.send_header("content-length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

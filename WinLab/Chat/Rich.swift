@@ -515,9 +515,11 @@ final class MapPlaces {
 
 // MARK: Files
 
-/// A file that is not a picture: its name and kind, opened on the website.
+/// A file that is not a picture: its name and kind. A tap downloads it (the progress on the card) and previews it;
+/// a failure says why under the name, and another tap tries again.
 struct FileCard: View {
     let file: Attachment
+    let state: FileDownloads.State
     let open: () -> Void
 
     var body: some View {
@@ -528,9 +530,26 @@ struct FileCard: View {
                         .font(.title3).foregroundStyle(Color("Brand"))
                         .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
                         .background(Color("Brand").opacity(0.12), in: .rect(cornerRadius: Corner.inner))
-                    Text(file.name).font(.callout.weight(.semibold)).lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "arrow.down.circle").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: Space.hairline) {
+                        Text(file.name).font(.callout.weight(.semibold)).lineLimit(2)
+                        if case .failed(let reason) = state {
+                            Text(reason).font(.caption).foregroundStyle(.red)
+                                .accessibilityIdentifier("file-error")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    switch state {
+                    case .loading(let done):
+                        Group {
+                            if let done { ProgressView(value: done) } else { ProgressView() }
+                        }
+                        .progressViewStyle(.circular)
+                        .accessibilityIdentifier("file-progress")
+                    case .failed:
+                        Image(systemName: "arrow.clockwise.circle").foregroundStyle(.secondary)
+                    case .idle:
+                        Image(systemName: "arrow.down.circle").foregroundStyle(.secondary)
+                    }
                 }
                 .padding(Space.medium)
             }
