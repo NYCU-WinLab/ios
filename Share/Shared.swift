@@ -19,6 +19,7 @@ nonisolated enum Shared: Identifiable, Sendable {
 
     /// What the providers hold, in their order. Links and text become words for the message; pictures and files are
     /// read as they are, and a picture over the limit is sent as a JPEG of at most 2048 px.
+    @MainActor
     static func load(_ providers: [NSItemProvider]) async -> [Shared] {
         var out: [Shared] = []
         for provider in providers {
@@ -27,6 +28,7 @@ nonisolated enum Shared: Identifiable, Sendable {
         return out
     }
 
+    @MainActor
     private static func one(_ provider: NSItemProvider) async -> Shared? {
         let types = provider.registeredTypeIdentifiers.compactMap(UTType.init)
         // A web page: its address, not the page.
@@ -55,11 +57,14 @@ nonisolated enum Shared: Identifiable, Sendable {
     }
 
     /// The file behind a provider, with the name it had (photo names come from Photos, IMG_0001.HEIC).
+    @MainActor
     private static func file(_ provider: NSItemProvider, _ type: UTType) async -> (String, Data)? {
-        await withCheckedContinuation { continuation in
+        let suggested = provider.suggestedName
+        return await withCheckedContinuation { continuation in
             _ = provider.loadFileRepresentation(for: type, openInPlace: false) { url, _, _ in
+                // The file is gone once this returns: read it here, on the provider's queue.
                 guard let url, let data = try? Data(contentsOf: url) else { return continuation.resume(returning: nil) }
-                let name = provider.suggestedName.map { name in
+                let name = suggested.map { name in
                     (name as NSString).pathExtension.isEmpty ? name + "." + url.pathExtension : name
                 } ?? url.lastPathComponent
                 continuation.resume(returning: (name, data))
