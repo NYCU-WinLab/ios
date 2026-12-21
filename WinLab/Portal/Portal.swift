@@ -21,7 +21,7 @@ final class Portal {
     init(auth: Auth) {
         self.auth = auth
         #if DEBUG
-        if let custom = UserDefaults.standard.string(forKey: "portal"), let url = URL(string: custom) {
+        if let custom = DebugLaunch.value("portal"), let url = URL(string: custom) {
             base = url
             return
         }

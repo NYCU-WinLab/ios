@@ -23,7 +23,7 @@ final class Auth {
         #if DEBUG
         Self.importDebugToken()
         // UI tests against scripts/mock-portal.py pass `-debugAccessToken <any>`: that token, never refreshed.
-        if let token = UserDefaults.standard.string(forKey: "debugAccessToken") {
+        if let token = DebugLaunch.value("debugAccessToken") {
             access = (token, .distantFuture)
             signedIn = true
             return
