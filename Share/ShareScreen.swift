@@ -11,8 +11,7 @@ struct ShareScreen: View {
 
     @State private var portal = Portal(auth: Auth())
     @State private var channels: [Channel]?
-    /// What was shared, nil until every item is read.
-    @State private var items: [Shared]?
+    @State private var shared = SharedItems()
     @State private var failed: String?
     @State private var query = ""
 
@@ -28,7 +27,7 @@ struct ShareScreen: View {
                     .listStyle(.plain)
                     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
                     .navigationDestination(for: Channel.self) { channel in
-                        ShareCompose(channel: channel, items: items, done: done)
+                        ShareCompose(channel: channel, shared: shared, done: done)
                     }
                 } else if let failed {
                     ContentUnavailableView(failed, systemImage: "wifi.exclamationmark")
@@ -53,7 +52,7 @@ struct ShareScreen: View {
             } catch {
                 failed = error.localizedDescription
             }
-            items = await loaded.value
+            shared.items = await loaded.value
         }
     }
 
@@ -101,9 +100,11 @@ struct ShareRow: View {
 struct ShareCompose: View {
     @Environment(Portal.self) private var portal
     let channel: Channel
-    /// Nil while the shared items are still being read.
-    let items: [Shared]?
+    /// Observed, not copied: a pushed page keeps the value it was made with, and the items often arrive after it.
+    let shared: SharedItems
     let done: () -> Void
+
+    private var items: [Shared]? { shared.items }
 
     @State private var text = ""
     @State private var sending = false
@@ -216,6 +217,12 @@ struct SharedThumb: View {
         .clipShape(.rect(cornerRadius: Corner.inner))
         .accessibilityLabel(picture == nil ? name : "圖片 \(name)")
     }
+}
+
+/// What was shared, nil until every item is read.
+@Observable
+final class SharedItems {
+    var items: [Shared]?
 }
 
 enum ShareMetrics {
