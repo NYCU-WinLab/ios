@@ -28,8 +28,9 @@ struct MainTabs: View {
         }
         .task { await chats.load(portal) }
         .task {
-            for await change in portal.changes() where change.hasPrefix("chat:") || change == "reconnected" {
-                await chats.load(portal)
+            for await change in portal.changes() {
+                portal.lastChange = (portal.lastChange.number + 1, change)
+                if change.hasPrefix("chat:") || change == "reconnected" { await chats.load(portal) }
             }
         }
         // A notification or a call opens a conversation: that is in the chat tab.

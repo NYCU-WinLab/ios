@@ -81,12 +81,11 @@ struct TodayScreen: View {
             }
         }
         .task { await model.load(portal) }
-        .task {
-            // The portal names each write by its action (add_bento_order_item, book_meeting).
-            for await change in portal.changes()
-                where change.contains("bento") || change.contains("meeting") || change == "reconnected"
-            {
-                await model.load(portal)
+        // The portal names each write by its action (add_bento_order_item, book_meeting).
+        .onChange(of: portal.lastChange.number) {
+            let change = portal.lastChange.name
+            if change.contains("bento") || change.contains("meeting") || change == "reconnected" {
+                Task { await model.load(portal) }
             }
         }
     }
