@@ -385,10 +385,16 @@ struct MapCard: View {
 
     /// The map links of a text, at most 3 (the website's MAX_MAPS).
     static func links(_ text: String) -> [URL] {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
-        let found = detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap(\.url)
-        return Array(found.filter(isMap).prefix(3))
+        guard text.contains("map") || text.contains("goo.gl") else { return [] }
+        if let known = found[text] { return known }
+        let urls = detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap(\.url) ?? []
+        let maps = Array(urls.filter(isMap).prefix(3))
+        found[text] = maps
+        return maps
     }
+
+    private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    private static var found: [String: [URL]] = [:]
 
     static func isMap(_ url: URL) -> Bool {
         guard let host = url.host()?.lowercased() else { return false }

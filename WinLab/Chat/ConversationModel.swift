@@ -17,6 +17,8 @@ final class ConversationModel {
     var readingAt: String?
     /// The newest message is in sight: new messages are followed only then, so reading back never jumps.
     var atBottom = true
+    /// The lowest message in sight while scrolling: read only when the scroll stops, so it redraws nothing.
+    @ObservationIgnored var lowestInSight: String?
     private var lastRead = 0
 
     /// A message on its way: shown under the timeline until the portal returns it, or with a retry when it failed.
