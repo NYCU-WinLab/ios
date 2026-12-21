@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The app's four places, in the system tab bar: chat, today in the lab, the lab's cloud and the member's account.
 /// The chat list loads here, so its unread count can sit on the tab and on the app icon from any tab.
@@ -12,19 +13,19 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $place) {
-            Tab("聊天", systemImage: "bubble.left.and.bubble.right", value: .chat) {
+            Tab(value: .chat) {
                 ChannelsScreen(model: chats, open: $open)
-            }
+            } label: { icon("聊天", "bubble.left.and.bubble.right", .chat) }
             .badge(chats.unread)
-            Tab("今天", systemImage: "sun.max", value: .today) {
+            Tab(value: .today) {
                 TodayScreen()
-            }
-            Tab("雲端", systemImage: "folder", value: .cloud) {
+            } label: { icon("今天", "sun.max", .today) }
+            Tab(value: .cloud) {
                 CloudScreen()
-            }
-            Tab("我", systemImage: "person.crop.circle", value: .me) {
+            } label: { icon("雲端", "folder", .cloud) }
+            Tab(value: .me) {
                 MeScreen()
-            }
+            } label: { icon("我", "person.crop.circle", .me) }
         }
         // WinLab's colour where the system would use blue: the chosen tab, plain buttons, links.
         .tint(Color("Brand"))
@@ -37,5 +38,30 @@ struct MainTabs: View {
         }
         // A notification or a call opens a conversation: that is in the chat tab.
         .onChange(of: open) { _, id in if id != nil { place = .chat } }
+    }
+
+    /// A tab shows its symbol only, as Instagram does: outlined, filled when chosen. The name stays for VoiceOver.
+    @ViewBuilder private func icon(_ name: String, _ symbol: String, _ tab: Place) -> some View {
+        let shown = place == tab ? symbol + ".fill" : symbol
+        switch Self.style {
+        case "a":
+            Label(name, systemImage: shown).labelStyle(.iconOnly)
+        case "b":
+            Image(systemName: shown).accessibilityLabel(name)
+        default:
+            Image(uiImage: UIImage(systemName: shown, withConfiguration: UIImage.SymbolConfiguration(
+                pointSize: Metrics.tabIcon, weight: .regular)) ?? UIImage())
+                .renderingMode(.template)
+                .accessibilityLabel(name)
+        }
+    }
+
+    /// Debug builds compare ways of drawing the icons (`-tabStyle a|b|c`).
+    private static var style: String {
+        #if DEBUG
+        DebugLaunch.value("tabStyle") ?? "c"
+        #else
+        "c"
+        #endif
     }
 }

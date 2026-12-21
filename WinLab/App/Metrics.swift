@@ -59,6 +59,8 @@ enum Metrics {
     static let selfViewHeight: CGFloat = 160
     /// The member's picture at the top of the Me tab.
     static let profileAvatar: CGFloat = 56
+    /// A tab's symbol: icons only, large enough to fill the tab.
+    static let tabIcon: CGFloat = 26
     /// The door button on the Today tab.
     static let doorButton: CGFloat = 56
 }
