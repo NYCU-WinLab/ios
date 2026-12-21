@@ -1,5 +1,5 @@
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 /// What Today reads: today's lunch order, today's meetings, whether the door answers, and who the member is.
 @Observable
@@ -149,7 +149,7 @@ struct TodayScreen: View {
                     Spacer(minLength: 0)
                     if mine(meeting) {
                         Image(systemName: "person.fill")
-                            .foregroundStyle(Color("Brand"))
+                            .foregroundStyle(Color.brand)
                             .accessibilityLabel("我的")
                     }
                 }

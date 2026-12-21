@@ -1,5 +1,5 @@
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 /// Share, then WinLab: pick a conversation (the most recent first, or search), add words if wanted, and send. The
 /// files go up with the member's own token and the message is sent as them, as in the app's own composer.

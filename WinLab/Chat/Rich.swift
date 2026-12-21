@@ -1,179 +1,17 @@
 import MapKit
 import SwiftUI
 import UIKit
-import ZyxUI
+import WinLabUI
 
-// The kinds of message the website draws beyond words (app/chat/[id]/messages.tsx): polls, tasks, announcements,
-// cards of portal objects (refs), maps of map links, files and replies. Each sits in the bubble column at full
-// bubble width. A kind the app does not know is a card that opens the message on the website, never a bare title.
+// The kinds of message the website draws beyond words (app/chat/[id]/messages.tsx), fed into WinLabUI's cards:
+// polls, tasks, announcements, cards of portal objects (refs), maps of map links, files and replies. A kind the app
+// does not know is a card that opens the message on the website, never a bare title.
 
 /// The address of a message on the website.
 func webAddress(_ portal: Portal, channel: String, seq: Int) -> URL {
     var parts = URLComponents(url: portal.base.appending(path: "chat/\(channel)"), resolvingAgainstBaseURL: false)!
     parts.queryItems = [URLQueryItem(name: "m", value: String(seq))]
     return parts.url!
-}
-
-/// The frame every card shares: a rounded box with a hairline, as wide as the bubble column.
-struct CardFrame<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.secondary, in: .rect(cornerRadius: Corner.bubble, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Corner.bubble, style: .continuous).strokeBorder(.separator))
-            .frame(maxWidth: Metrics.cardWidth)
-    }
-}
-
-// MARK: Poll
-
-/// A poll as on the website: the question, each option with its bar and count, the member's choice ticked, closed
-/// polls only show results. A tap votes (one option, or toggles one of several).
-struct PollCard: View {
-    let question: String
-    let poll: Poll
-    let vote: (([String]) -> Void)?
-
-    var body: some View {
-        CardFrame {
-            VStack(alignment: .leading, spacing: Space.medium) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.small) {
-                    Image(systemName: "chart.bar.fill").foregroundStyle(Color("Brand"))
-                    MessageText(text: question).font(.body.weight(.semibold))
-                }
-                ForEach(poll.options) { option in
-                    Button { choose(option) } label: { row(option) }
-                        .buttonStyle(.plain)
-                        .disabled(poll.closed || vote == nil)
-                        .accessibilityLabel("\(option.text) \(option.count) 票\(option.mine ? " 已選" : "")")
-                }
-                Text(footer).font(.footnote).foregroundStyle(.secondary)
-            }
-            .padding(Space.large)
-        }
-        .accessibilityIdentifier("poll")
-    }
-
-    private func row(_ option: Poll.Option) -> some View {
-        let share = poll.voters == 0 ? 0 : Double(option.count) / Double(poll.voters)
-        return HStack(spacing: Space.small) {
-            Image(systemName: option.mine ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(option.mine ? AnyShapeStyle(Color("Brand")) : AnyShapeStyle(.tertiary))
-            Text(option.text).frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(option.count)").monospacedDigit().foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, Space.medium)
-        .padding(.vertical, Space.small)
-        .background(alignment: .leading) {
-            GeometryReader { box in
-                Rectangle().fill(Color("Brand").opacity(option.mine ? 0.22 : 0.1))
-                    .frame(width: box.size.width * share)
-            }
-        }
-        .background(.fill.quaternary)
-        .clipShape(.rect(cornerRadius: Corner.inner, style: .continuous))
-        .contentShape(.rect)
-    }
-
-    private var footer: String {
-        let people = "\(poll.voters) 人投票"
-        if poll.closed { return "\(people)，已結束" }
-        let kind = poll.multiple ? "可複選" : "單選"
-        guard let end = poll.closes_at else { return "\(people)，\(kind)" }
-        return "\(people)，\(kind)，\(end.chatTime) 截止"
-    }
-
-    private func choose(_ option: Poll.Option) {
-        guard let vote, !poll.closed else { return }
-        let chosen = poll.options.filter(\.mine).map(\.id)
-        if poll.multiple {
-            vote(option.mine ? chosen.filter { $0 != option.id } : chosen + [option.id])
-        } else {
-            vote(option.mine ? [] : [option.id])
-        }
-    }
-}
-
-// MARK: Task
-
-/// A task as on the website: its status, subject, due day and who it is for. The status changes on the website.
-struct TaskCard: View {
-    let title: String
-    let task: MessageTask
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            CardFrame {
-                VStack(alignment: .leading, spacing: Space.small) {
-                    HStack(spacing: Space.small) {
-                        Label(Self.label[task.status] ?? task.status, systemImage: Self.symbol[task.status] ?? "circle")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Self.tone(task.status))
-                        Spacer()
-                        if let due = task.due_on { Text("\(Self.day(due)) 前").font(.footnote).foregroundStyle(.secondary) }
-                    }
-                    Text(title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
-                    if !task.assignees.isEmpty {
-                        Text(task.assignees.map(\.display_name).joined(separator: "、"))
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(Space.large)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("task")
-    }
-
-    static let label = ["open": "待辦", "doing": "進行中", "blocked": "卡住", "done": "完成", "cancelled": "取消"]
-    static let symbol = ["open": "circle", "doing": "circle.lefthalf.filled", "blocked": "exclamationmark.circle",
-                         "done": "checkmark.circle.fill", "cancelled": "xmark.circle"]
-
-    static func tone(_ status: String) -> Color {
-        switch status {
-        case "doing": Color("Brand")
-        case "blocked": .orange
-        case "done": .green
-        default: .secondary
-        }
-    }
-
-    static func day(_ text: String) -> String {
-        let parts = text.split(separator: "-")
-        guard parts.count == 3, let m = Int(parts[1]), let d = Int(parts[2]) else { return text }
-        return "\(m)/\(d)"
-    }
-}
-
-// MARK: Announcement
-
-/// A lab announcement: marked as one, its title, then its words; unread ones carry a dot.
-struct AnnouncementCard: View {
-    let title: String?
-    let words: String
-    let unread: Bool
-
-    var body: some View {
-        CardFrame {
-            VStack(alignment: .leading, spacing: Space.small) {
-                HStack(spacing: Space.small) {
-                    Label("公告", systemImage: "megaphone.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color("Brand"))
-                    if unread {
-                        Circle().fill(.red).frame(width: Space.small, height: Space.small).accessibilityLabel("未讀")
-                    }
-                }
-                if let title { Text(title).font(.headline) }
-                if !words.isEmpty { MessageText(text: words) }
-            }
-            .padding(Space.large)
-        }
-        .accessibilityIdentifier("announcement")
-    }
 }
 
 // MARK: Object cards
@@ -263,9 +101,9 @@ struct ObjectCard: View {
         Group {
             switch state {
             case .shown(let read): shown(read)
-            case .hidden: hidden
+            case .hidden: QuietCard("你看不到\(Self.one(ref.kind))")
             case .failed: link(fallback, title: "開啟\(Self.name(ref.kind))", detail: nil)
-            case nil: CardFrame { Color.clear.frame(height: Metrics.cardRow) }.redacted(reason: .placeholder)
+            case nil: QuietCard(nil)
             }
         }
         .task(id: ref) {
@@ -298,54 +136,21 @@ struct ObjectCard: View {
         return card.thumb
     }
 
-    private var hidden: some View {
-        CardFrame {
-            Label("你看不到\(Self.one(ref.kind))", systemImage: "lock")
-                .font(.callout).foregroundStyle(.secondary)
-                .padding(Space.large)
-        }
-    }
-
+    /// Only a https thumbnail shows; anything else keeps the kind's symbol.
     private func link(_ url: URL, title: String, detail: String?, badge: String? = nil, thumb: String? = nil)
         -> some View {
-        Button { openURL(url) } label: {
-            CardFrame {
-                HStack(spacing: Space.medium) {
-                    if let thumb, thumb.hasPrefix("/") {
-                        CardPicture(path: thumb, symbol: Self.symbol(ref.kind))
-                    } else if let thumb, thumb.hasPrefix("https://"), let image = URL(string: thumb) {
-                        AsyncImage(url: image) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
-                            .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
-                            .background(.fill.tertiary)
-                            .clipShape(.rect(cornerRadius: Corner.inner))
-                    } else {
-                        Image(systemName: Self.symbol(ref.kind))
-                            .font(.title3)
-                            .foregroundStyle(Color("Brand"))
-                            .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
-                            .background(Color("Brand").opacity(0.12), in: .rect(cornerRadius: Corner.inner))
-                    }
-                    VStack(alignment: .leading, spacing: Space.hairline) {
-                        HStack(spacing: Space.small) {
-                            Text(title).font(.body.weight(.semibold)).lineLimit(1)
-                            if let badge {
-                                Text(badge).font(.caption2.weight(.semibold))
-                                    .padding(.horizontal, Space.small).padding(.vertical, Space.hairline)
-                                    .background(.fill.tertiary, in: .capsule)
-                            }
-                        }
-                        if let detail, !detail.isEmpty {
-                            Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+        LinkCard(title: title, detail: detail, badge: badge, open: { openURL(url) }) {
+            if let thumb, thumb.hasPrefix("/") {
+                CardPicture(path: thumb, symbol: Self.symbol(ref.kind))
+            } else if let thumb, thumb.hasPrefix("https://"), let image = URL(string: thumb) {
+                AsyncImage(url: image) { phase in
+                    CardThumbnail(image: nil, systemImage: Self.symbol(ref.kind), loading: phase.error == nil)
+                        .overlay { phase.image?.resizable().scaledToFill().clipShape(.rect(cornerRadius: Corner.inner)) }
                 }
-                .padding(Space.medium)
-                .frame(minHeight: Metrics.cardRow)
+            } else {
+                CardSymbol(systemImage: Self.symbol(ref.kind))
             }
         }
-        .buttonStyle(.plain)
     }
 
     static func name(_ kind: String) -> String { names[kind]?.0 ?? "卡片" }
@@ -381,26 +186,12 @@ private struct CardPicture: View {
     @State private var tried = false
 
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .accessibilityIdentifier("card-picture")
-            } else if tried {
-                Color("Brand").opacity(0.12).overlay {
-                    Image(systemName: symbol).font(.title3).foregroundStyle(Color("Brand"))
-                }
-            } else {
-                Color.clear
+        CardThumbnail(image: image, systemImage: symbol, loading: !tried)
+            .task(id: path) {
+                image = CardPictures.shared.cached(path)
+                if image == nil { image = await CardPictures.shared.image(path, portal: portal) }
+                tried = true
             }
-        }
-        .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
-        .background(.fill.tertiary)
-        .clipShape(.rect(cornerRadius: Corner.inner))
-        .task(id: path) {
-            image = CardPictures.shared.cached(path)
-            if image == nil { image = await CardPictures.shared.image(path, portal: portal) }
-            tried = true
-        }
     }
 }
 
@@ -422,7 +213,7 @@ struct MapCard: View {
                         if let spot = place?.spot {
                             Map(initialPosition: .region(MKCoordinateRegion(
                                 center: spot, latitudinalMeters: 600, longitudinalMeters: 600))) {
-                                Marker(place?.label ?? "", coordinate: spot).tint(Color("Brand"))
+                                Marker(place?.label ?? "", coordinate: spot).tint(Color.brand)
                             }
                             .allowsHitTesting(false)
                         } else {
@@ -436,7 +227,7 @@ struct MapCard: View {
                         .lineLimit(1)
                         .padding(Space.medium)
                 }
-                .clipShape(.rect(cornerRadius: Corner.bubble, style: .continuous))
+                .clipShape(.rect(cornerRadius: Corner.card, style: .continuous))
             }
         }
         .buttonStyle(.plain)
@@ -510,32 +301,5 @@ final class MapPlaces {
         let parts = text.split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) }
         guard parts.count == 2, let lat = parts[0], let lng = parts[1], abs(lat) <= 90, abs(lng) <= 180 else { return nil }
         return CLLocationCoordinate2D(latitude: lat, longitude: lng)
-    }
-}
-
-// MARK: Files
-
-/// A file that is not a picture: its name and kind, opened on the website.
-struct FileCard: View {
-    let file: Attachment
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            CardFrame {
-                HStack(spacing: Space.medium) {
-                    Image(systemName: file.content_type == "application/pdf" ? "doc.richtext" : "doc")
-                        .font(.title3).foregroundStyle(Color("Brand"))
-                        .frame(width: Metrics.cardThumb, height: Metrics.cardThumb)
-                        .background(Color("Brand").opacity(0.12), in: .rect(cornerRadius: Corner.inner))
-                    Text(file.name).font(.callout.weight(.semibold)).lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "arrow.down.circle").foregroundStyle(.secondary)
-                }
-                .padding(Space.medium)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("file")
     }
 }

@@ -5,9 +5,9 @@ options:
     iOS: "26.0"
   createIntermediateGroups: true
 packages:
-  ZyxUI:
-    url: https://github.com/zyx-tw/ui
-    exactVersion: 1.1.3
+  WinLabUI:
+    url: https://github.com/NYCU-WinLab/ui
+    exactVersion: 0.1.1
   LiveKit:
     url: https://github.com/livekit/client-sdk-swift
     exactVersion: 2.21.0
@@ -27,7 +27,7 @@ targets:
     platform: iOS
     sources: [WinLab]
     dependencies:
-      - package: ZyxUI
+      - package: WinLabUI
       - package: LiveKit
       - target: Share
     entitlements:
@@ -78,7 +78,7 @@ targets:
       - WinLab/App/DebugLaunch.swift
       - WinLab/Chat/Avatar.swift
     dependencies:
-      - package: ZyxUI
+      - package: WinLabUI
     entitlements:
       path: Share/Share.entitlements
       properties:

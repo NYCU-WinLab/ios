@@ -1,6 +1,7 @@
 import PhotosUI
+import QuickLook
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 struct ConversationScreen: View {
     @Environment(Portal.self) private var portal
@@ -15,6 +16,8 @@ struct ConversationScreen: View {
     @State private var images: [UIImage] = []
     @State private var replyTo: Message?
     @State private var viewing: UIImage?
+    /// A file from a message, downloaded, in Quick Look (its share button saves it to Files).
+    @State private var previewing: URL?
     @State private var picking = false
     @State private var details = false
     @FocusState private var typing: Bool
@@ -46,13 +49,14 @@ struct ConversationScreen: View {
             }
             composer
         }
-        .navigationBarBackButtonHidden()
-        // No bar behind the header: the messages run under it and fade, as in Messages.
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        // Drawn by the centred picture and pill; the title still names the screen for VoiceOver and the tests.
-        .navigationTitle(model.channel.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { header }
+        .conversationHeader(name: model.channel.name, unread: othersUnread, back: { dismiss() }, details: { details = true }) {
+            ConversationPicture(channel: model.channel, size: ChatSize.headerAvatar)
+        } trailing: {
+            Button("通話", systemImage: "phone") {
+                Task { await calls.start(model.channel, portal: portal) }
+            }
+            .disabled(calls.current != nil)
+        }
         .overlay {
             if let failed = model.failed, model.messages.isEmpty {
                 ContentUnavailableView(failed, systemImage: "exclamationmark.bubble")
@@ -77,6 +81,7 @@ struct ConversationScreen: View {
             }
         }
         .sheet(isPresented: $picking) { picker }
+        .quickLookPreview($previewing)
         .sheet(isPresented: $details) { ConversationDetails(channel: model.channel) }
         .fullScreenCover(item: Binding(get: { viewing.map(Viewed.init) }, set: { viewing = $0?.image })) { viewed in
             PhotoViewer(image: viewed.image)
@@ -84,50 +89,6 @@ struct ConversationScreen: View {
     }
 
     // MARK: Header
-
-    /// As in Messages: a back button that carries the unread count, the conversation's picture centred with its
-    /// name in a pill over its bottom edge (a tap shows details), the call button at the right.
-    @ToolbarContentBuilder private var header: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { dismiss() } label: {
-                HStack(spacing: Space.tight) {
-                    Image(systemName: "chevron.left").fontWeight(.semibold)
-                    if othersUnread > 0 {
-                        Text("\(othersUnread)").monospacedDigit()
-                    }
-                }
-            }
-            .accessibilityLabel(othersUnread > 0 ? "返回，\(othersUnread) 則未讀" : "返回")
-            .accessibilityIdentifier("back")
-        }
-        ToolbarItem(placement: .principal) {
-            Button { details = true } label: {
-                // The name's pill sits over the bottom of the picture, as in Messages.
-                VStack(spacing: -Metrics.headerOverlap) {
-                    ConversationPicture(channel: model.channel, size: Metrics.headerAvatar)
-                    HStack(spacing: Space.tight) {
-                        Text(model.channel.name).lineLimit(1)
-                        Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.secondary)
-                    }
-                    .font(.headline)
-                    .padding(.horizontal, Space.medium)
-                    .padding(.vertical, Space.tight)
-                    .glassEffect(.regular, in: .capsule)
-                }
-                // Lower than the bar's middle, clear of the status bar, level with Messages'.
-                .offset(y: Metrics.headerDrop)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.channel.name)
-            .accessibilityIdentifier("conversation-title")
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("通話", systemImage: "phone") {
-                Task { await calls.start(model.channel, portal: portal) }
-            }
-            .disabled(calls.current != nil)
-        }
-    }
 
     /// What the back button carries: the unread messages of the other conversations.
     private var othersUnread: Int {
@@ -158,7 +119,7 @@ struct ConversationScreen: View {
         .contentMargins(.horizontal, Space.medium, for: .scrollContent)
         .scrollEdgeEffectStyle(.soft, for: .top)
         // The header's picture and name hang below the bar: the oldest message starts clear of them.
-        .contentMargins(.top, Metrics.headerDrop + Metrics.headerOverlap + Space.medium, for: .scrollContent)
+        .contentMargins(.top, ChatSize.headerClearance, for: .scrollContent)
         .scrollPosition($position, anchor: .bottom)
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
@@ -230,21 +191,9 @@ struct ConversationScreen: View {
         let firstOfRun = timed || !(before.map { Self.sameRun($0, message) } ?? false)
         let lastOfRun = after.map { Self.pause(message, $0) || !Self.sameRun(message, $0) } ?? true
         VStack(spacing: Space.hairline) {
-            if timed {
-                Text(message.at.chatTime)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Space.medium)
-                    .padding(.bottom, Space.small)
-            }
+            if timed { TimeLine(message.at) }
             if message.system != nil {
-                Text(message.body)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.small)
+                SystemLine(message.body)
             } else if let call = message.call {
                 CallRow(call: call, author: message.author) {
                     Task { await calls.join(call.id, channel: model.channel, portal: portal) }
@@ -257,28 +206,24 @@ struct ConversationScreen: View {
                 let group = side == .theirs && !model.channel.isDM
                 VStack(alignment: side == .mine ? .trailing : .leading, spacing: Space.hairline) {
                     if group && firstOfRun {
-                        Text(message.author?.display_name ?? "已離開的成員")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, Metrics.runAvatar + Space.small + Space.medium)
-                            .accessibilityIdentifier("sender")
+                        SenderName(message.author?.display_name ?? "已離開的成員")
                     }
                     HStack(alignment: .bottom, spacing: Space.small) {
                         if group {
                             if lastOfRun {
-                                Avatar(person: message.author, size: Metrics.runAvatar)
+                                PersonAvatar(person: message.author, size: ChatSize.runAvatar)
                             } else {
-                                Color.clear.frame(width: Metrics.runAvatar, height: 1)
+                                Color.clear.frame(width: ChatSize.runAvatar, height: 1)
                             }
                         }
                         content(message, side: side)
                     }
                 }
                 .chatSide(side)
-                .padding(.top, firstOfRun && !timed ? Space.small : 0)
+                .padding(.top, firstOfRun && !timed ? ChatSize.speakerGap - ChatSize.runGap : 0)
             }
         }
-        .padding(.bottom, Space.hairline)
+        .padding(.bottom, ChatSize.runGap)
         .id(message.id)
     }
 
@@ -292,16 +237,19 @@ struct ConversationScreen: View {
         let refs = message.deleted ? [] : message.refs ?? []
         return VStack(alignment: side == .mine ? .trailing : .leading, spacing: Space.tight) {
             if message.deleted {
-                Bubble(side: side) { Text("已刪除的訊息").italic().opacity(0.7) }
+                MessageBubble(side: side) { Text("已刪除的訊息").italic().opacity(0.7) }
             } else if let notice = message.announcement {
                 AnnouncementCard(title: message.thread_title, words: message.body, unread: notice.unread)
             } else if let task = message.task {
-                TaskCard(title: message.thread_title ?? message.body, task: task) { openURL(web) }
+                TaskCard(title: message.thread_title ?? message.body, status: task.status, due: task.due_on,
+                         assignees: task.assignees.map(\.display_name)) { openURL(web) }
                 if message.thread_title != nil && !message.body.isEmpty {
                     words(message, side: side)
                 }
             } else if let poll = message.poll {
-                PollCard(question: message.body, poll: poll) { ids in
+                PollCard(question: message.body,
+                         options: poll.options.map { .init(id: $0.id, text: $0.text, count: $0.count, mine: $0.mine) },
+                         voters: poll.voters, multiple: poll.multiple, closed: poll.closed, closes: poll.closes_at) { ids in
                     Task { await model.vote(portal, message, ids) }
                 }
             } else if !message.body.isEmpty || message.reply_to != nil {
@@ -312,7 +260,7 @@ struct ConversationScreen: View {
                     CardFrame {
                         Label("在網頁上看這則訊息", systemImage: "safari")
                             .font(.callout.weight(.semibold))
-                            .foregroundStyle(Color("Brand"))
+                            .foregroundStyle(Color.brand)
                             .padding(Space.large)
                     }
                 }
@@ -324,14 +272,23 @@ struct ConversationScreen: View {
             }
             ForEach(maps, id: \.self) { link in MapCard(link: link) }
             ForEach(refs, id: \.self) { ref in ObjectCard(message: message.id, ref: ref, fallback: web) }
-            ForEach(files) { file in FileCard(file: file) { openURL(web) } }
+            ForEach(files) { file in
+                FileCard(name: file.name, isPDF: file.content_type == "application/pdf",
+                         status: FileDownloads.shared.state(file).card) {
+                    FileDownloads.shared.open(file, portal: portal) { url in
+                        // Cleared first: the same file again is a change, so Quick Look opens it again.
+                        previewing = nil
+                        Task { previewing = url }
+                    }
+                }
+            }
             if message.edited_at != nil && !message.deleted {
                 Text("已編輯").font(.caption2).foregroundStyle(.secondary).padding(.horizontal, Space.small)
             }
             if let replies = message.replies, replies.count > 0 {
                 Button("\(replies.count) 則回覆") { openURL(web) }
                     .font(.caption.weight(.semibold))
-                    .tint(Color("Brand"))
+                    .tint(Color.brand)
                     .padding(.horizontal, Space.small)
             }
             if !message.reactions.isEmpty { reactions(message) }
@@ -340,18 +297,10 @@ struct ConversationScreen: View {
     }
 
     private func words(_ message: Message, side: Side) -> some View {
-        Bubble(side: side) {
+        MessageBubble(side: side) {
             VStack(alignment: .leading, spacing: Space.tight) {
                 if let reply = message.reply_to {
-                    HStack(spacing: Space.small) {
-                        Capsule().fill(.secondary).frame(width: Metrics.quoteBar)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(reply.author ?? "").font(.caption.weight(.semibold))
-                            Text(reply.deleted ? "已刪除的訊息" : reply.text).font(.caption).lineLimit(2)
-                        }
-                        .opacity(0.8)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+                    ReplyQuote(author: reply.author ?? "", text: reply.deleted ? "已刪除的訊息" : reply.text)
                 }
                 if !message.body.isEmpty { MessageText(text: message.body) }
             }
@@ -377,22 +326,8 @@ struct ConversationScreen: View {
     }
 
     private func reactions(_ message: Message) -> some View {
-        HStack(spacing: Space.tight) {
-            ForEach(message.reactions, id: \.emoji) { reaction in
-                Button {
-                    Task { await model.react(portal, message, reaction.emoji) }
-                } label: {
-                    Text("\(reaction.emoji) \(reaction.count)")
-                        .font(.footnote.monospacedDigit())
-                        .padding(.horizontal, Space.small)
-                        .padding(.vertical, Space.hairline)
-                        .background(reaction.mine ? AnyShapeStyle(Color("Brand").opacity(0.2)) : AnyShapeStyle(.fill.tertiary),
-                                    in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .tapTarget()
-                .accessibilityLabel("\(reaction.emoji) \(reaction.count) 人")
-            }
+        Reactions(message.reactions.map { .init(emoji: $0.emoji, count: $0.count, mine: $0.mine) }) { emoji in
+            Task { await model.react(portal, message, emoji) }
         }
     }
 
@@ -401,10 +336,10 @@ struct ConversationScreen: View {
             ForEach(Array(item.images.enumerated()), id: \.offset) { _, image in
                 Image(uiImage: image).resizable().scaledToFit()
                     .frame(maxWidth: Control.photoWidth, maxHeight: Control.photoHeight)
-                    .clipShape(.rect(cornerRadius: Corner.bubble, style: .continuous))
+                    .clipShape(.rect(cornerRadius: Corner.card, style: .continuous))
             }
             if !item.body.isEmpty {
-                Bubble(side: .mine) { MessageText(text: item.body) }
+                MessageBubble(side: .mine) { MessageText(text: item.body) }
             }
             if item.failed {
                 HStack(spacing: Space.medium) {
@@ -422,102 +357,17 @@ struct ConversationScreen: View {
 
     // MARK: Composer
 
-    /// The input row of Messages: a small round + at the left, then one capsule one line tall with the placeholder
-    /// inside; picked photos sit in the top of the same capsule; the send button sits inside its right end, in the
-    /// primary colour, only when there is something to send.
+    /// The input row of Messages (WinLabUI's `Composer`).
     private var composer: some View {
-        VStack(alignment: .leading, spacing: Space.small) {
-            if let reply = replyTo {
-                HStack {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("回覆 \(reply.author?.display_name ?? "")").font(.caption.weight(.semibold))
-                        Text(reply.body).font(.caption).lineLimit(1)
-                    }
-                    .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("取消回覆", systemImage: "xmark") { withAnimation(.snappy) { replyTo = nil } }
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: Metrics.tap, minHeight: Metrics.tap)
-                }
-                .padding(.leading, Metrics.inputHeight + Space.small + Space.medium)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            HStack(alignment: .bottom, spacing: Space.small) {
-                Button {
-                    typing = false
-                    picking = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: Metrics.inputHeight, height: Metrics.inputHeight)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .tapTarget(Space.tight)
-                .accessibilityLabel("加照片")
-                .accessibilityIdentifier("plus")
-                VStack(alignment: .leading, spacing: 0) {
-                    if !images.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Space.small) {
-                                ForEach(Array(images.enumerated()), id: \.offset) { index, image in
-                                    Image(uiImage: image).resizable().scaledToFill()
-                                        .frame(width: Metrics.thumbnail, height: Metrics.thumbnail)
-                                        .clipShape(.rect(cornerRadius: Corner.inner, style: .continuous))
-                                        .overlay(alignment: .topTrailing) {
-                                            Button { remove(index) } label: {
-                                                Image(systemName: "xmark.circle.fill")
-                                                    .symbolRenderingMode(.palette)
-                                                    .foregroundStyle(.white, .black.opacity(0.6))
-                                                    // About 20 pt drawn, 44 pt to the finger.
-                                                    .tapTarget(Space.medium)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .padding(Space.tight)
-                                            .accessibilityLabel("移除照片")
-                                        }
-                                }
-                            }
-                            .padding(Space.small)
-                        }
-                        Divider()
-                    }
-                    HStack(alignment: .bottom, spacing: Space.tight) {
-                        TextField("訊息", text: $draft, axis: .vertical)
-                            .lineLimit(1...Metrics.composerLines)
-                            .focused($typing)
-                            .padding(.leading, Space.medium)
-                            .padding(.vertical, Space.small)
-                            .frame(minHeight: Metrics.inputHeight)
-                            .accessibilityIdentifier("composer")
-                        if ready {
-                            Button(action: send) {
-                                Image(systemName: "arrow.up")
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: Metrics.sendButton, height: Metrics.sendButton)
-                                    .background(Color("Brand"), in: .circle)
-                            }
-                            .buttonStyle(.plain)
-                            .padding(Space.tight)
-                            .tapTarget(Space.tight)
-                            .transition(.scale.combined(with: .opacity))
-                            .accessibilityLabel("傳送")
-                            .accessibilityIdentifier("send")
-                        }
-                    }
-                    .padding(.trailing, ready ? 0 : Space.medium)
-                }
-                .glassEffect(.regular.interactive(),
-                             in: .rect(cornerRadius: Metrics.inputHeight / 2, style: .continuous))
-                .animation(.snappy, value: ready)
-            }
-        }
-        .padding(.horizontal, Space.medium)
-        .padding(.top, Space.small)
-        .padding(.bottom, Space.small)
+        Composer(text: $draft, typing: $typing, images: images,
+                 reply: replyTo.map { .init(author: $0.author?.display_name ?? "", text: $0.body) },
+                 plus: {
+                     typing = false
+                     picking = true
+                 },
+                 removeImage: remove,
+                 cancelReply: { withAnimation(.snappy) { replyTo = nil } },
+                 send: send)
     }
 
     /// The photo library as a sheet in place of the keyboard: a grid, picked photos numbered in order.
@@ -539,9 +389,6 @@ struct ConversationScreen: View {
             if index < photos.count { photos.remove(at: index) }
         }
     }
-
-    /// Text or photos to send.
-    private var ready: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty }
 
     private func send() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -575,13 +422,10 @@ struct ConversationPicture: View {
 
     var body: some View {
         if channel.isDM {
-            Avatar(person: channel.peer, size: size)
+            PersonAvatar(person: channel.peer, size: size)
         } else {
-            Image(systemName: channel.winlab == true ? "megaphone.fill" : channel.kind == "private" ? "lock.fill" : "number")
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .background(Color("Brand").gradient, in: .circle)
+            ChannelPicture(systemImage: channel.winlab == true ? "megaphone.fill" : channel.kind == "private" ? "lock.fill" : "number",
+                           size: size)
         }
     }
 }
@@ -597,7 +441,7 @@ struct ConversationDetails: View {
             ConversationPicture(channel: channel, size: Metrics.signInMark * 0.6)
             Text(channel.name).font(.title2.weight(.semibold))
             if let topic = channel.topic, !topic.isEmpty {
-                Text(topic).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: Metrics.bubbleText)
+                Text(topic).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: ChatSize.bubbleText)
             }
             Button("在網頁上開啟", systemImage: "safari") {
                 openURL(portal.base.appending(path: "chat/\(channel.id)"))
@@ -633,7 +477,7 @@ struct RemotePicture: View {
             }
         }
         .frame(maxWidth: Control.photoWidth, maxHeight: Control.photoHeight)
-        .clipShape(.rect(cornerRadius: Corner.bubble, style: .continuous))
+        .clipShape(.rect(cornerRadius: Corner.card, style: .continuous))
         .accessibilityLabel("圖片 \(attachment.name)")
         .task { image = await Pictures.shared.image(attachment.id, portal: portal) }
     }
@@ -667,7 +511,7 @@ struct CallRow: View {
     let join: () -> Void
 
     var body: some View {
-        Bubble(side: .theirs) {
+        MessageBubble(side: .theirs) {
             HStack(spacing: Space.medium) {
                 Image(systemName: call.live ? "phone.fill" : "phone")
                     .foregroundStyle(call.live ? .green : .secondary)
@@ -696,21 +540,6 @@ struct CallRow: View {
     }
 }
 
-extension Date {
-    /// The quiet line above a message after a pause: 今天 上午 10:32, 昨天, a weekday within a week, then the date.
-    var chatTime: String {
-        let calendar = Calendar.current
-        let time = formatted(date: .omitted, time: .shortened)
-        if calendar.isDateInToday(self) { return "今天 \(time)" }
-        if calendar.isDateInYesterday(self) { return "昨天 \(time)" }
-        if let days = calendar.dateComponents([.day], from: self, to: .now).day, days < 7 {
-            return "\(formatted(.dateTime.weekday(.wide))) \(time)"
-        }
-        return formatted(date: .abbreviated, time: .shortened)
-    }
-}
-
-
 /// Hiding the back button for the one that carries the unread count keeps the edge swipe that goes back.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     override open func viewDidLoad() {
@@ -720,5 +549,16 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         viewControllers.count > 1
+    }
+}
+
+extension FileDownloads.State {
+    /// The same state as WinLabUI's file card draws it.
+    var card: FileCard.Status {
+        switch self {
+        case .idle: .idle
+        case .loading(let done): .loading(done)
+        case .failed(let reason): .failed(reason)
+        }
     }
 }
