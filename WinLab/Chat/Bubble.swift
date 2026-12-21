@@ -19,8 +19,6 @@ struct Bubble<Content: View>: View {
             .font(.body)
             .foregroundStyle(side == .mine ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .tint(side == .mine ? .white : Color("Brand"))
-            .frame(maxWidth: Metrics.bubbleText, alignment: side == .mine ? .trailing : .leading)
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, Metrics.bubbleVertical)
             .padding(.horizontal, Space.medium)
             .background(Self.fill(side), in: round)
@@ -71,7 +69,10 @@ extension View {
     /// Puts a bubble on its side of the conversation, leaving room on the far side as Messages does.
     func chatSide(_ side: Side) -> some View {
         let edge: Alignment = side == .mine ? .trailing : .leading
-        return frame(maxWidth: .infinity, alignment: edge)
+        // The column is capped at a readable measure, so long messages wrap there on a wide screen; the bubble keeps
+        // its own width inside it.
+        return frame(maxWidth: Metrics.bubbleText, alignment: edge)
+            .frame(maxWidth: .infinity, alignment: edge)
             .padding(side == .mine ? .leading : .trailing, Metrics.farSide)
     }
 }
