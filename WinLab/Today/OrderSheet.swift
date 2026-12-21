@@ -1,5 +1,5 @@
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 /// Order: today's menu by category. A dish with options opens them; Order sends one line. The portal refuses an
 /// order until the last bento is rated, so those dishes come first, with stars.
@@ -93,7 +93,7 @@ struct DishScreen: View {
                                 }
                                 Image(systemName: "checkmark")
                                     .opacity(picked[group.id, default: []].contains(value.id) ? 1 : 0)
-                                    .foregroundStyle(Color("Brand"))
+                                    .foregroundStyle(Color.brand)
                             }
                         }
                         .foregroundStyle(.primary)

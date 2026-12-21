@@ -1,6 +1,6 @@
 import SwiftUI
 import UIKit
-import ZyxUI
+import WinLabUI
 
 /// Me: who is signed in (whoami), their notifications in Settings, signing out and the app's version.
 struct MeScreen: View {

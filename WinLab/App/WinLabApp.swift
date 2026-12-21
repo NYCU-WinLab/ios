@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
-import ZyxUI
+import WinLabUI
 
 @main
 struct WinLabApp: App {
@@ -13,6 +13,8 @@ struct WinLabApp: App {
                 .environment(delegate.portal)
                 .environment(delegate.calls)
                 .environment(delegate.push)
+                // Relative links in messages (/chat/..., /wiki/...) open on this portal.
+                .environment(\.messageLinkBase, delegate.portal.base)
         }
     }
 }
@@ -97,7 +99,7 @@ struct SignInScreen: View {
                 Image("Mascot")
                     .resizable().scaledToFit()
                     .frame(width: Metrics.signInMark, height: Metrics.signInMark)
-                    .foregroundStyle(Color("Brand"))
+                    .foregroundStyle(Color.brand)
                     .accessibilityHidden(true)
                 Text("WinLab").font(.largeTitle.weight(.bold))
             }
@@ -111,7 +113,7 @@ struct SignInScreen: View {
                     working = false
                 }
             } label: {
-                Text(working ? "登入中…" : "登入").font(.headline).frame(maxWidth: .infinity, minHeight: Metrics.tap)
+                Text(working ? "登入中…" : "登入").font(.headline).frame(maxWidth: .infinity, minHeight: Control.tap)
             }
             .buttonStyle(.glassProminent)
             .disabled(working)

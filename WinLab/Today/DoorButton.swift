@@ -1,5 +1,5 @@
 import SwiftUI
-import ZyxUI
+import WinLabUI
 
 /// Opens the lab door, which acts on the lab: the member holds the button while it fills from the leading edge, and
 /// the door opens only when it is full (Metrics.doorHold). Letting go early empties it and sends nothing; a tap only
@@ -62,9 +62,9 @@ struct DoorButton: View {
     /// The capsule: the WinLab colour, faint, filling with the full colour from the leading edge.
     private var face: some View {
         ZStack(alignment: .leading) {
-            Capsule().fill(Color("Brand").opacity(0.35))
+            Capsule().fill(Color.brand.opacity(0.35))
             GeometryReader { size in
-                Capsule().fill(Color("Brand"))
+                Capsule().fill(Color.brand)
                     .frame(width: max(size.size.height, size.size.width * progress))
                     .opacity(progress > 0 ? 1 : 0)
             }
