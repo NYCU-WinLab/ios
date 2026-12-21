@@ -8,6 +8,12 @@ final class ShareTests: XCTestCase {
     private let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
     private let portal = ProcessInfo.processInfo.environment["MOCK_PORTAL"] ?? "http://127.0.0.1:8765"
 
+    /// Photos left open would cover the next test's app.
+    override func tearDown() {
+        photos.terminate()
+        super.tearDown()
+    }
+
     func testShareAPhotoFromPhotos() throws {
         // The app once, signed in to the mock portal: a debug build keeps both in the app group for its extensions.
         let before = try sentNow().count
@@ -18,10 +24,9 @@ final class ShareTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
 
         photos.launch()
-        // A first launch of Photos may show what is new: go past it.
-        for label in ["Continue", "Not Now"] where photos.buttons[label].waitForExistence(timeout: 2) {
-            photos.buttons[label].tap()
-        }
+        // A first launch of Photos shows what is new, a few seconds after the grid: go past it.
+        let whatsNew = photos.buttons["Continue"]
+        if whatsNew.waitForExistence(timeout: 10) { whatsNew.tap() }
         // A photo of the library grid (the simulator's sample photos).
         // The grid reports its cells as not hittable: tap the newest photo (the last, nearest the bottom) where it is.
         let grid = photos.images.matching(identifier: "PXGGridLayout-Info")
