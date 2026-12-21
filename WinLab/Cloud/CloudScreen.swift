@@ -167,7 +167,7 @@ struct EntryLink: View {
         let when = entry.modified.formatted(.relative(presentation: .named))
         if let detail { return "\(detail)，\(when)" }
         if entry.isFolder { return when }
-        return "\(entry.size.formatted(.byteCount(style: .file)))，\(when)"
+        return "\(Int64(entry.size).formatted(.byteCount(style: .file)))，\(when)"
     }
 
     private func open() {

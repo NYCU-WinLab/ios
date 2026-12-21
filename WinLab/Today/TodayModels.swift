@@ -1,8 +1,9 @@
 import Foundation
 
 // The parts of the portal's bento, meeting and door actions Today shows (portal contract/actions.json).
+// nonisolated: Today reads them with async let, off the main actor.
 
-struct BentoOrderList: Decodable {
+nonisolated struct BentoOrderList: Decodable {
     struct Order: Decodable, Identifiable {
         let id: String
         let date: String
@@ -13,7 +14,7 @@ struct BentoOrderList: Decodable {
 }
 
 /// get_bento_order: one order, its menu and every line.
-struct BentoOrder: Decodable {
+nonisolated struct BentoOrder: Decodable {
     struct Info: Decodable {
         let id: String
         let date: String
@@ -68,7 +69,7 @@ struct BentoOrder: Decodable {
 }
 
 /// list_meetings: bookings through the portal, the weekly lab meeting among them.
-struct MeetingList: Decodable {
+nonisolated struct MeetingList: Decodable {
     struct Booking: Decodable, Identifiable {
         struct Attendee: Decodable {
             let username: String?
@@ -92,7 +93,7 @@ struct MeetingList: Decodable {
     let bookings: [Booking]
 }
 
-struct DoorStatus: Decodable {
+nonisolated struct DoorStatus: Decodable {
     let configured: Bool
     let online: Bool
 }
