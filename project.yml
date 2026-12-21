@@ -7,7 +7,7 @@ options:
 packages:
   WinLabUI:
     url: https://github.com/NYCU-WinLab/ui
-    branch: feat/winlabui
+    exactVersion: 0.1.1
   LiveKit:
     url: https://github.com/livekit/client-sdk-swift
     exactVersion: 2.21.0
