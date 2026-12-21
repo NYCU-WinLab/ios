@@ -28,7 +28,10 @@ struct ConversationScreen: View {
     init(channel: Channel) {
         let model = Conversations.shared.model(for: channel)
         _model = State(initialValue: model)
-        _position = State(initialValue: ScrollPosition(idType: String.self, edge: .bottom))
+        // Opening at the newest message starts at the bottom edge; going back to a kept place must not, or the edge,
+        // applied once the content is ready, wins over it.
+        _position = State(initialValue: model.readingAt == nil
+            ? ScrollPosition(idType: String.self, edge: .bottom) : ScrollPosition(idType: String.self))
         _restoring = State(initialValue: model.readingAt)
     }
 
