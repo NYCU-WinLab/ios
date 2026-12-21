@@ -49,9 +49,6 @@ final class TodayModel {
 struct TodayScreen: View {
     @Environment(Portal.self) private var portal
     @State private var model = TodayModel()
-    @State private var asking = false
-    @State private var opening = false
-    @State private var opened = false
     @State private var ordering = false
     @State private var failed: String?
 
@@ -59,11 +56,16 @@ struct TodayScreen: View {
         NavigationStack {
             List {
                 if model.door?.configured == true {
-                    Section { doorButton }
+                    Section {
+                        DoorButton(online: model.door?.online != false)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                 }
                 bento
                 meetings
             }
+            .belowLargeTitle()
             .navigationTitle("今天")
             .refreshable { await model.load(portal) }
             .overlay {
@@ -87,45 +89,6 @@ struct TodayScreen: View {
             if change.contains("bento") || change.contains("meeting") || change == "reconnected" {
                 Task { await model.load(portal) }
             }
-        }
-    }
-
-    // MARK: Door
-
-    /// Opening the door acts on the lab: a tap asks, and only the dialog's button opens it.
-    private var doorButton: some View {
-        Button {
-            asking = true
-        } label: {
-            Label(opened ? "門已打開" : opening ? "開門中…" : "開門",
-                  systemImage: opened ? "door.left.hand.open" : "door.left.hand.closed")
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: Metrics.doorButton)
-        }
-        .buttonStyle(.glassProminent)
-        .tint(Color("Brand"))
-        .disabled(opening || opened || model.door?.online == false)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .accessibilityIdentifier("door")
-        // An alert, not a popover: it centres the question and always shows 取消 beside 開門.
-        .alert("打開實驗室的門？", isPresented: $asking) {
-            Button("取消", role: .cancel) {}
-            Button("開門") { openDoor() }
-        }
-    }
-
-    private func openDoor() {
-        opening = true
-        Task {
-            do {
-                try await portal.send("open_door")
-                withAnimation { opened = true }
-                try? await Task.sleep(for: .seconds(5))
-                withAnimation { opened = false }
-            } catch { failed = error.localizedDescription }
-            opening = false
         }
     }
 

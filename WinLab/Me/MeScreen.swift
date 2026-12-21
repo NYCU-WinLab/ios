@@ -48,6 +48,7 @@ struct MeScreen: View {
                     Text("版本 \(Self.version)")
                 }
             }
+            .belowLargeTitle()
             .navigationTitle("我")
         }
         .task { await portal.loadMe() }

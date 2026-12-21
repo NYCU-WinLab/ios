@@ -13,9 +13,12 @@ final class TabsTests: XCTestCase {
     }
 
     /// A fresh mock (nothing ordered, the door never opened) and the app on the Chat tab.
-    private func start() {
+    private func start(_ more: [String] = []) {
         mock("POST", "/test/reset")
-        app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
+        // Debug builds keep launch values: every run names each one, empty to clear it.
+        var given = ["-portal": portal, "-debugAccessToken": "mock", "-doorProgress": "", "-doorConfirm": ""]
+        for pair in stride(from: 0, to: more.count - 1, by: 2) { given[more[pair]] = more[pair + 1] }
+        app.launchArguments = given.flatMap { [$0.key, $0.value] }
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         // Let the alert settle first: a tap while it animates in lands on the list under it.
@@ -31,21 +34,21 @@ final class TabsTests: XCTestCase {
         sleep(1)
         shot("20-today")
 
-        // The door: a tap only asks. Cancel opens nothing; the dialog's button opens it once.
-        let door = app.buttons["door"]
+        // The door opens only when held until the button is full: a tap or a short hold sends nothing.
+        let door = app.descendants(matching: .any)["door"].firstMatch
         door.tap()
-        let confirm = app.alerts.buttons["開門"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the door asks first")
+        XCTAssertTrue(app.staticTexts["按住開門"].waitForExistence(timeout: 3) || door.label == "按住開門",
+                      "a tap says to hold")
+        door.press(forDuration: 0.4)
         sleep(1)
-        shot("21-door-ask")
-        app.alerts.buttons["取消"].tap()
-        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "取消 closes the question")
-        XCTAssertEqual(doorOpenings(), 0, "cancel does not open the door")
-        door.tap()
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
-        XCTAssertTrue(app.buttons["門已打開"].waitForExistence(timeout: 5) || doorOpenings() == 1)
-        XCTAssertEqual(doorOpenings(), 1, "the dialog's button opens it once")
+        XCTAssertEqual(doorOpenings(), 0, "letting go early opens nothing")
+        door.press(forDuration: 1.6)
+        sleep(1)
+        XCTAssertEqual(doorOpenings(), 1, "a full hold opens it once")
+        shot("21-door-opened")
+        door.press(forDuration: 1.6)
+        sleep(1)
+        XCTAssertEqual(doorOpenings(), 1, "the button rests after a try")
 
         // Order: the last bento is rated first, then a dish with its options.
         app.buttons["order"].tap()
@@ -69,6 +72,29 @@ final class TabsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["正常、加蛋"].waitForExistence(timeout: 10), "my order shows on 今天")
         sleep(1)
         shot("25-ordered")
+    }
+
+    /// The button half full, for the picture; and the way VoiceOver and Reduce Motion take: a question first.
+    func testDoorOtherWays() {
+        start(["-doorProgress", "0.5"])
+        tab("今天")
+        XCTAssertTrue(app.staticTexts["實驗室週會"].waitForExistence(timeout: 10))
+        sleep(1)
+        shot("21-door-half")
+        app.terminate()
+        start(["-doorConfirm", "1"])
+        tab("今天")
+        let door = app.descendants(matching: .any)["door"].firstMatch
+        XCTAssertTrue(door.waitForExistence(timeout: 10))
+        door.tap()
+        XCTAssertTrue(app.alerts.buttons["開門"].waitForExistence(timeout: 5), "the question comes first")
+        shot("21-door-ask")
+        app.alerts.buttons["取消"].tap()
+        XCTAssertEqual(doorOpenings(), 0, "取消 opens nothing")
+        door.tap()
+        app.alerts.buttons["開門"].tap()
+        sleep(1)
+        XCTAssertEqual(doorOpenings(), 1, "the question's button opens it once")
     }
 
     func testCloud() {

@@ -68,6 +68,7 @@ struct ChannelsScreen: View {
                 }
             }
             .refreshable { await model.load(portal) }
+            .belowLargeTitle()
             .navigationTitle("聊天")
             .navigationDestination(for: Channel.self) { channel in
                 // A notification can swap one open conversation for another at the same place in the path:

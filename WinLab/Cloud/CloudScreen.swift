@@ -66,6 +66,7 @@ struct CloudScreen: View {
                     }
                 }
             }
+            .belowLargeTitle()
             .navigationTitle("雲端")
             .navigationDestination(for: Place.self) { place in
                 FolderList(folder: place.id) { EmptyView() }.navigationTitle(place.name)
@@ -106,6 +107,7 @@ struct FolderList<Top: View>: View {
                 ForEach(entries) { entry in EntryLink(entry: entry, detail: nil) }
             }
         }
+        .belowLargeTitle()
         .overlay {
             if loaded && entries.isEmpty && folder != nil {
                 ContentUnavailableView(failed ?? "沒有檔案", systemImage: "folder")
