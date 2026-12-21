@@ -15,10 +15,20 @@ struct ConversationScreen: View {
     @FocusState private var typing: Bool
     private static let quick = ["👍", "❤️", "😂", "😮", "🙏"]
 
-    init(channel: Channel) { _model = State(initialValue: Conversations.shared.model(for: channel)) }
+    /// Where the timeline is: the newest message, or where the member left this conversation before. A typed
+    /// position, so it follows the messages' ids as the member scrolls.
+    @State private var position: ScrollPosition
+
+    init(channel: Channel) {
+        let model = Conversations.shared.model(for: channel)
+        _model = State(initialValue: model)
+        var position = ScrollPosition(idType: String.self, edge: .bottom)
+        if let id = model.readingAt { position.scrollTo(id: id, anchor: .bottom) }
+        _position = State(initialValue: position)
+    }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             // Nothing until the first page is here, so the timeline appears at its newest message instead of
             // scrolling there; a conversation opened before shows at once where the member left it.
             if model.loaded {
@@ -26,8 +36,8 @@ struct ConversationScreen: View {
             } else {
                 Color.clear
             }
+            composer
         }
-        .safeAreaInset(edge: .bottom) { composer }
         .navigationTitle(model.channel.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -83,30 +93,31 @@ struct ConversationScreen: View {
             .scrollTargetLayout()
             .padding(.horizontal, Space.large)
         }
-        .scrollPosition($model.position, anchor: .bottom)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .scrollPosition($position, anchor: .bottom)
         .scrollDismissesKeyboard(.interactively)
         .onTapGesture { typing = false }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.followSlack
         } action: { _, atBottom in
             model.atBottom = atBottom
-            if atBottom { model.readingAt = nil }
         }
-        .onScrollTargetVisibilityChange(idType: String.self) { visible in
-            if !model.atBottom { model.readingAt = visible.last(where: { $0 != "end" }) }
-        }
-        // Back in a conversation read back before: where the member left it, not the newest message.
-        .onAppear {
-            if let id = model.readingAt { model.position.scrollTo(id: id, anchor: .bottom) }
+        // Where the member stopped scrolling is where this conversation opens next time.
+        .onScrollPhaseChange { _, phase in
+            guard phase == .idle, position.isPositionedByUser else { return }
+            model.readingAt = model.atBottom ? nil : position.viewID(type: String.self)
         }
         // A new message follows only when the newest was in sight; one's own message always shows.
         .onChange(of: model.messages.last?.id) { _, _ in
-            if model.atBottom { withAnimation(.snappy) { model.position.scrollTo(edge: .bottom) } }
+            if model.atBottom { withAnimation(.snappy) { position.scrollTo(edge: .bottom) } }
         }
         .onChange(of: model.pending.count) { old, new in
-            if new > old { withAnimation(.snappy) { model.position.scrollTo(edge: .bottom) } }
+            guard new > old else { return }
+            model.readingAt = nil
+            withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
         }
+        #if DEBUG
+        .accessibilityValue(model.readingAt ?? "newest")
+        #endif
         .accessibilityIdentifier("timeline")
     }
 

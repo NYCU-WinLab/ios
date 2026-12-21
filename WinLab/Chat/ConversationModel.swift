@@ -12,10 +12,8 @@ final class ConversationModel {
     private(set) var failed: String?
     /// The first page came back (or failed): the timeline shows only then, already at its newest message.
     private(set) var loaded = false
-    /// Where the timeline is scrolled; it starts at the newest message.
-    var position = ScrollPosition(edge: .bottom)
-    /// The lowest message in sight when the member read back, kept while the app runs so coming back opens there;
-    /// nil at the newest message.
+    /// The lowest message in sight when the member stopped scrolling back, kept while the app runs so coming back
+    /// opens there; nil at the newest message.
     var readingAt: String?
     /// The newest message is in sight: new messages are followed only then, so reading back never jumps.
     var atBottom = true

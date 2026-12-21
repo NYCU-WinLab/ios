@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the UI tests on one simulator against scripts/mock-portal.py (made-up people only), in light and dark, and
 # exports their screenshots and a screen recording of each run to build/shots/<appearance>/.
-# CI runs it on every pull request; on a Mac: SIM=<udid> scripts/ui-test.sh.
+# CI runs it on every pull request; on a Mac: SIM=<udid> scripts/ui-test.sh. APPEARANCES=light runs one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SIM=${SIM:-$(xcrun simctl list devices available -j | python3 -c '
@@ -18,7 +18,7 @@ xcodegen generate -q
 xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
   CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
 status=0
-for appearance in light dark; do
+for appearance in ${APPEARANCES:-light dark}; do
   out=build/shots/$appearance
   rm -rf "$out" "build/$appearance.xcresult" && mkdir -p "$out"
   xcrun simctl ui "$SIM" appearance "$appearance"
@@ -29,6 +29,11 @@ for appearance in light dark; do
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
     -resultBundlePath "build/$appearance.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building -quiet || status=1
   kill -INT $video && wait $video || true
+  # -quiet hides why a test failed: print each failure.
+  xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '
+import json, sys
+for f in json.load(sys.stdin).get("testFailures", []):
+    print("FAILED", f.get("testName"), f.get("failureText"))' || true
   xcrun xcresulttool export attachments --path "build/$appearance.xcresult" --output-path "$out" >/dev/null || true
   # Keep the screenshots, each named after its attachment (0-sign-in.png, 1-list.png, ...); drop what XCTest adds
   # on a failure (debug descriptions), whose names a CI artifact cannot hold.

@@ -33,6 +33,8 @@ final class ChatTests: XCTestCase {
 
         // Open WinLab: the newest message shows from the first frame the timeline has.
         app.staticTexts["WinLab"].firstMatch.tap()
+        // The frames right after the tap: the timeline must never show its top first and scroll down.
+        for frame in 0..<4 { shot("2\(frame)-opening") }
         let newest = app.staticTexts["這是最新的一則訊息"]
         XCTAssertTrue(newest.waitForExistence(timeout: 10))
         XCTAssertTrue(newest.isHittable, "the conversation opens at its newest message")
@@ -47,6 +49,8 @@ final class ChatTests: XCTestCase {
         for _ in 0..<8 where !(middle.exists && middle.isHittable) { timeline.swipeDown() }
         XCTAssertTrue(middle.isHittable, "scrolled back to the middle")
         shot("4-read-back")
+        sleep(1)
+        XCTAssertNotEqual(timeline.value as? String, "newest", "the place read back to is kept")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 5))
         app.staticTexts["WinLab"].firstMatch.tap()

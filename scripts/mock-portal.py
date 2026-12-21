@@ -7,11 +7,8 @@ actions the app calls with the shapes of portal contract/actions.json, and keeps
     python3 scripts/mock-portal.py [port]     # default 8765
 """
 
-import base64
 import json
-import struct
 import sys
-import zlib
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -21,20 +18,6 @@ NOW = datetime.now(timezone.utc).replace(microsecond=0)
 
 def iso(at):
     return at.isoformat().replace("+00:00", "Z")
-
-
-def png(size, top, bottom):
-    """A square picture fading from one color to another, as a stand-in for a member's photo."""
-    rows = []
-    for y in range(size):
-        t = y / (size - 1)
-        pixel = bytes(round(a + (b - a) * t) for a, b in zip(top, bottom))
-        rows.append(b"\0" + pixel * size)
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(
-        ">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-    header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(b"".join(rows)))
-            + chunk(b"IEND", b""))
 
 
 def person(pid, name, kind="member", avatar=None):
@@ -49,10 +32,11 @@ PEOPLE = [
     person("00000000-0000-4000-8000-000000000004", "林大華"),
     person("00000000-0000-4000-8000-000000000005", "助理", kind="agent", avatar="v1"),
 ]
+# Gradients as WebP, the format the portal stores avatars in (made with ImageMagick).
 PICTURES = {
-    PEOPLE[0]["id"]: png(96, (64, 120, 200), (20, 50, 120)),
-    PEOPLE[1]["id"]: png(96, (230, 170, 120), (180, 90, 70)),
-    PEOPLE[3]["id"]: png(96, (120, 190, 150), (40, 110, 90)),
+    PEOPLE[0]["id"]: "UklGRrAAAABXRUJQVlA4IKQAAADwBwCdASpgAGAAPm02mEmkIqIhIOgAgA2JaQLlL+gDfgtAjADF+QIlwidqgB4omIoNQZNkujxCTT7+CtrJLBb1jWbzIMWiGEQA/uhMH+P/+Wf+f3xd6nP/sW9nimX92VprlzGJvpttgx+l6B3WnGxL5zMUljetB+cRw3nLiUg/7AEiRLU+D3o2QzzsT95HAi91eT7rm/toH7byUqILJb0XChQAAA==",
+    PEOPLE[1]["id"]: "UklGRpoAAABXRUJQVlA4II4AAADQBQCdASpgAGAAPm02mEmkIqIhIOgAgA2JaQE6Ar2VAAAg+Eu9GmukG2rVlajedKyA/lLD7uZoAP7vsda0Xv/gN18W0y//ggtqPTDimxtsWvFDgyKaq/eNMawQgQa1w+kOkPvcofJmuIo7+OWLwQ7InLOZkjqR9Idevj0ojscnaBUV7SfF3IeuZsdPjAAA",
+    PEOPLE[3]["id"]: "UklGRowAAABXRUJQVlA4IIAAAABwBgCdASpgAGAAPm02mEmkIqIhIOgAgA2JaQLlL/K28A9VcDQmukG2qhLF2RCFwWckyoMD3Qia0zmWzwAA/usTGBmPuT9L3/+A/iX9gRSQqM37MiUazhnwBxOMZS/AViT4GozmJecrThR7mzuVJqG7MashvNBzUwMYsesGAAAAAA==",
 }
 
 LINES = [
@@ -121,7 +105,7 @@ def run(name, body):
         picture = PICTURES.get(body.get("user_id") or body.get("agent_id"))
         if not picture:
             return None
-        return {"contentType": "image/png", "version": "v1", "base64": base64.b64encode(picture).decode()}
+        return {"contentType": "image/webp", "version": "v1", "base64": picture}
     if name == "add_app_device":
         return {"id": "20000000-0000-4000-8000-000000000001"}
     if name == "list_calls":
