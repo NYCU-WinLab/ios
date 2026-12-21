@@ -12,13 +12,14 @@ final class ConversationModel {
     private(set) var failed: String?
     /// The first page came back (or failed): the timeline shows only then, already at its newest message.
     private(set) var loaded = false
-    /// The lowest message in sight when the member stopped scrolling back, kept while the app runs so coming back
-    /// opens there; nil at the newest message.
-    var readingAt: String?
+    /// Where the member left this conversation, as the distance from the end of the timeline to the bottom of the
+    /// screen (nil: at the newest message). A plain stack has its full height at once, so the distance comes back
+    /// exactly.
+    var readingAt: CGFloat?
     /// The newest message is in sight: new messages are followed only then, so reading back never jumps.
     var atBottom = true
-    /// The lowest message in sight while scrolling: read only when the scroll stops, so it redraws nothing.
-    @ObservationIgnored var lowestInSight: String?
+    /// The distance from the end while scrolling: read only when the scroll stops, so it redraws nothing.
+    @ObservationIgnored var fromEnd: CGFloat = 0
     @ObservationIgnored private var loadingOlder = false
     private var lastRead = 0
 

@@ -22,14 +22,14 @@ struct ConversationScreen: View {
 
     /// Where the timeline opens: the newest message, or where the member left this conversation before.
     @State private var position: ScrollPosition
-    /// Where the member left this conversation, until the timeline has rows to go back to; hidden till then.
-    @State private var restoreID: String?
+    /// Where the member left this conversation, until the timeline knows its height; hidden till then.
+    @State private var restoring: CGFloat?
 
     init(channel: Channel) {
         let model = Conversations.shared.model(for: channel)
         _model = State(initialValue: model)
         _position = State(initialValue: ScrollPosition(idType: String.self, edge: .bottom))
-        _restoreID = State(initialValue: model.readingAt)
+        _restoring = State(initialValue: model.readingAt)
     }
 
     var body: some View {
@@ -159,23 +159,15 @@ struct ConversationScreen: View {
             geometry.contentSize.height > geometry.containerSize.height
                 && geometry.visibleRect.minY < geometry.containerSize.height / 2
         } action: { _, near in
-            guard near, restoreID == nil else { return }
+            guard near, restoring == nil else { return }
             Task {
                 if let first = await model.loadOlder(portal) { position.scrollTo(id: first, anchor: .top) }
             }
         }
-        // Where the member stopped scrolling is where this conversation opens next time.
-        .onScrollTargetVisibilityChange(idType: String.self) { visible in
-            model.lowestInSight = visible.last { $0 != "end" }
-            // An id resolves only once the rows are laid out: go back to the place then, out of sight.
-            guard let id = restoreID, model.lowestInSight != nil else { return }
-            restoreID = nil
-            position.scrollTo(id: id, anchor: .bottom)
-        }
         // Only a scroll by the member moves the place kept: the first layout and the app's own scrolls do not.
         .onScrollPhaseChange { old, phase in
             guard phase == .idle, old == .interacting || old == .decelerating else { return }
-            model.readingAt = model.atBottom ? nil : model.lowestInSight
+            model.readingAt = model.atBottom ? nil : model.fromEnd
         }
         // A new message follows only when the newest was in sight; one's own message always shows.
         .onChange(of: model.messages.last?.id) { _, _ in
@@ -192,9 +184,19 @@ struct ConversationScreen: View {
         }
         #if DEBUG
         // UI tests read where the conversation would open again.
-        .accessibilityValue(model.readingAt ?? "newest")
+        .accessibilityValue(model.readingAt.map { "from end \(Int($0))" } ?? "newest")
         #endif
-        .opacity(restoreID == nil ? 1 : 0)
+        // Track the distance from the end, and go back to the kept one as soon as the height is known.
+        .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+            [geometry.contentSize.height, geometry.containerSize.height, geometry.visibleRect.maxY]
+        } action: { _, now in
+            let (height, screen, bottom) = (now[0], now[1], now[2])
+            model.fromEnd = max(0, height - bottom)
+            guard let distance = restoring, height > screen else { return }
+            restoring = nil
+            position.scrollTo(y: max(0, height - screen - distance))
+        }
+        .opacity(restoring == nil ? 1 : 0)
         .accessibilityIdentifier("timeline")
     }
 
