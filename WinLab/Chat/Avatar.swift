@@ -55,10 +55,11 @@ final class Avatars {
             if let data = try? Data(contentsOf: file), let image = UIImage(data: data) { return image }
             struct Picture: Decodable { let base64: String }
             let agent = person.kind == "agent"
+            // null (no picture) and a failure both leave the initial.
             guard let picture = try? await portal.run(
                 agent ? "get_agent_avatar" : "get_member_avatar",
                 [agent ? "agent_id" : "user_id": id, "size": "small"], as: Picture?.self),
-                let picture, let data = Data(base64Encoded: picture.base64), let image = UIImage(data: data)
+                let data = Data(base64Encoded: picture.base64), let image = UIImage(data: data)
             else { return nil }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? data.write(to: file)
