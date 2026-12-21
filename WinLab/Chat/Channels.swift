@@ -12,6 +12,9 @@ final class ChannelsModel {
         do {
             let list = try await portal.run("list_channels", as: ChannelList.self)
             withAnimation(.snappy) { channels = list.channels }
+            // The icon carries what the last push counted (#13): set it from every list read, a 0 too, so it
+            // always equals the counts in the list and goes when they are read.
+            UNUserNotificationCenterBadge.set(unread)
             failed = nil
         } catch { failed = error.localizedDescription }
         loaded = true
@@ -35,6 +38,7 @@ struct ChannelsScreen: View {
     @Environment(Portal.self) private var portal
     @Environment(Calls.self) private var calls
     @Environment(Push.self) private var push
+    @Environment(\.scenePhase) private var phase
     @State private var model = ChannelsModel()
     @State private var path: [Channel] = []
     @Binding var open: String?
@@ -97,7 +101,9 @@ struct ChannelsScreen: View {
                 await model.load(portal)
             }
         }
-        .onChange(of: model.unread) { _, count in UNUserNotificationCenterBadge.set(count) }
+        // Back in the app, or back from a conversation just read: read the counts again.
+        .onChange(of: phase) { _, now in if now == .active { Task { await model.load(portal) } } }
+        .onChange(of: path) { _, now in if now.isEmpty { Task { await model.load(portal) } } }
         // A notification or a call opened a channel: go there.
         .onChange(of: open) { _, id in show(id) }
         .onChange(of: model.channels) { _, _ in show(open) }
@@ -115,6 +121,10 @@ struct ChannelRow: View {
 
     var body: some View {
         HStack(spacing: Space.medium) {
+            Circle()
+                .fill(unread ? Color("Brand") : .clear)
+                .frame(width: Metrics.unreadDot, height: Metrics.unreadDot)
+                .accessibilityHidden(true)
             if channel.isDM {
                 Avatar(person: channel.peer)
             } else {
@@ -136,12 +146,14 @@ struct ChannelRow: View {
             }
             Spacer(minLength: 0)
             if channel.shownUnread > 0 {
+                // As in Messages, in WinLab's primary colour: the count of messages not read.
                 Text(channel.shownUnread, format: .number)
                     .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(channel.alert ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(.white)
                     .padding(.horizontal, Space.small)
                     .padding(.vertical, Space.hairline)
-                    .background(channel.alert ? AnyShapeStyle(Color.red) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                    .frame(minWidth: Metrics.unreadCount)
+                    .background(Color("Brand"), in: .capsule)
                     .accessibilityLabel("\(channel.shownUnread) 則未讀")
             }
         }

@@ -33,8 +33,6 @@ struct Channel: Decodable, Identifiable, Hashable {
     let announcements: Int?
 
     var isDM: Bool { kind == "dm" }
-    /// Asks for the reader (a direct message, a mention, an announcement): the count is filled, else quiet.
-    var alert: Bool { isDM || mentions + (announcements ?? 0) > 0 }
     /// The number the list shows, which adds up to the app icon's: none for a channel set to no notifications.
     var shownUnread: Int { notify == "none" ? 0 : unread }
 }
