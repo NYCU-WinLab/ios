@@ -38,9 +38,8 @@ final class ComposerTests: XCTestCase {
         let send = app.buttons["send"]
         XCTAssertTrue(send.waitForExistence(timeout: 5), "the send button shows with text")
         sleep(1)
-        // The capsule as drawn (a debug-only marker on its background): the send button's own frame is its touch
-        // area, larger than the circle, and widens the frame of "input" too.
-        let edge = app.descendants(matching: .any)["capsule-edge"].firstMatch
+        // The capsule as drawn: WinLabUI's Composer names its background "input", so its frame is the capsule's edge.
+        let edge = app.descendants(matching: .any)["input"].firstMatch
         XCTAssertTrue(edge.exists, "the capsule is found")
         let capsule = edge.frame, touch = send.frame
         // The circle is what the member sees: its blue pixels in the touch area.
