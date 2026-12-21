@@ -1,62 +1,78 @@
 import SwiftUI
 import ZyxUI
 
-// The bubbles of zyx-tw/app's Chat module (ChatBubble.swift), cut to what a chat between members needs: the same
-// shapes, runs and room, so WinLab and Kilo's apps read as one family (DESIGN.md).
+// Bubbles as in Apple's Messages (issue 13, point 8): round, received on the left on a neutral fill, sent on the
+// right in WinLab's primary colour where Messages is green, and a tail on the last bubble of a run.
 
 /// Who wrote a bubble: the member reading, on the right, or anyone else, on the left.
-enum Side { case mine, theirs }
-
-/// Where a bubble sits in a run of bubbles from one person, which shapes its corners.
-enum Run {
-    case alone, first, middle, last
-
-    init(before: Bool, after: Bool) {
-        self = switch (before, after) {
-        case (false, false): .alone
-        case (false, true): .first
-        case (true, true): .middle
-        case (true, false): .last
-        }
-    }
-}
+nonisolated enum Side { case mine, theirs }
 
 struct Bubble<Content: View>: View {
     let side: Side
-    var run: Run = .alone
+    /// The last bubble of a run carries the tail.
+    var tail = true
     @ViewBuilder let content: Content
 
     var body: some View {
+        let round = RoundedRectangle(cornerRadius: BubbleShape.radius, style: .continuous)
         content
-            .padding(.horizontal, Space.large)
-            .padding(.vertical, Space.medium)
-            .background(Self.fill(side), in: Self.shape(side, run: run))
-            .contentShape(Self.shape(side, run: run))
+            .font(.body)
+            .foregroundStyle(side == .mine ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .tint(side == .mine ? .white : Color("Brand"))
+            .padding(.vertical, Metrics.bubbleVertical)
+            .padding(.horizontal, Space.medium)
+            .background(Self.fill(side), in: round)
+            .contentShape(round)
+            // The tail sits in its own room beside the bubble, drawn as a second shape: no path arithmetic per frame.
+            .padding(side == .mine ? .trailing : .leading, BubbleShape.tailRoom)
+            .background(alignment: side == .mine ? .bottomTrailing : .bottomLeading) {
+                if tail {
+                    BubbleShape(side: side)
+                        .fill(Self.fill(side))
+                        .frame(width: Metrics.tailWidth, height: Metrics.tailHeight)
+                }
+            }
     }
 
-    static func fill(_ side: Side) -> AnyShapeStyle {
-        side == .mine ? AnyShapeStyle(Color.blue.opacity(0.16)) : AnyShapeStyle(.fill.tertiary)
+    static func fill(_ side: Side) -> Color {
+        side == .mine ? Color("Brand") : Color(.systemGray5)
     }
+}
 
-    /// A bubble alone has `Corner.bubble` all round; in a run, the corners facing the neighbouring bubble on its own
-    /// side are `Corner.inner`, as in Messages.
-    static func shape(_ side: Side, run: Run = .alone) -> UnevenRoundedRectangle {
-        let big = Corner.bubble, small = Corner.inner
-        let top = run == .middle || run == .last ? small : big
-        let bottom = run == .middle || run == .first ? small : big
-        return side == .mine
-            ? UnevenRoundedRectangle(topLeadingRadius: big, bottomLeadingRadius: big, bottomTrailingRadius: bottom,
-                                     topTrailingRadius: top, style: .continuous)
-            : UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: big,
-                                     topTrailingRadius: big, style: .continuous)
+/// The tail of Messages, in a box of `Metrics.tailWidth` by `Metrics.tailHeight` at the bubble's bottom corner: out of the corner and back
+/// under the bubble.
+struct BubbleShape: Shape {
+    let side: Side
+    /// The width the tail takes beside the bubble.
+    static let tailRoom: CGFloat = 5
+    static let radius: CGFloat = 18
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height, room = Self.tailRoom
+        var curl = Path()
+        curl.move(to: CGPoint(x: 0, y: 0))
+        curl.addLine(to: CGPoint(x: w - room, y: 0))
+        curl.addCurve(to: CGPoint(x: w, y: h),
+                      control1: CGPoint(x: w - room, y: h - 7),
+                      control2: CGPoint(x: w - room + 1, y: h - 2))
+        curl.addCurve(to: CGPoint(x: 0, y: h),
+                      control1: CGPoint(x: w - 6, y: h + 0.5),
+                      control2: CGPoint(x: w - room - 6, y: h))
+        curl.closeSubpath()
+        let placed = curl.offsetBy(dx: rect.minX, dy: rect.minY)
+        guard side == .theirs else { return placed }
+        return placed.applying(CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -rect.width - 2 * rect.minX, y: 0))
     }
 }
 
 extension View {
-    /// Puts a bubble on its side of the conversation, leaving `Space.wide` on the far side.
+    /// Puts a bubble on its side of the conversation, leaving room on the far side as Messages does.
     func chatSide(_ side: Side) -> some View {
         let edge: Alignment = side == .mine ? .trailing : .leading
-        return frame(maxWidth: .infinity, alignment: edge)
-            .padding(side == .mine ? .leading : .trailing, Space.wide)
+        // The column is capped at a readable measure, so long messages wrap there on a wide screen; the bubble keeps
+        // its own width inside it.
+        return frame(maxWidth: Metrics.bubbleText, alignment: edge)
+            .frame(maxWidth: .infinity, alignment: edge)
+            .padding(side == .mine ? .leading : .trailing, Metrics.farSide)
     }
 }

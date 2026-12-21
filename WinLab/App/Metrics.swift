@@ -15,10 +15,34 @@ enum Metrics {
     static let signInMark: CGFloat = 120
     /// A member's picture beside their messages in a channel.
     static let messageAvatar: CGFloat = 32
-    /// The composer's text, as the website's text-body (16 px).
-    static let composerText: CGFloat = 16
-    /// The composer grows to this many lines, then scrolls (the website's max-h-48 at 24 px a line).
-    static let composerLines = 8
+    /// A member's picture beside the last bubble of their run in a channel, as in a group in Messages.
+    static let runAvatar: CGFloat = 28
+    /// The room a bubble leaves on the far side of the screen.
+    static let farSide: CGFloat = 56
+    /// Above and below the words of a bubble.
+    static let bubbleVertical: CGFloat = 7
+    /// Cards in the bubble column: as wide as a bubble may be.
+    static let cardWidth: CGFloat = 300
+    /// One card row: its picture or symbol, and its height while it loads.
+    static let cardThumb: CGFloat = 40
+    static let cardRow: CGFloat = 60
+    /// The map of a map link.
+    static let mapHeight: CGFloat = 140
+    /// The input row of Messages: the round + and the one-line capsule share this height.
+    static let inputHeight: CGFloat = 36
+    /// The widest a bubble's words run, so long messages wrap at a readable line on a wide screen.
+    static let bubbleText: CGFloat = 520
+    /// The tail of the last bubble of a run.
+    static let tailWidth: CGFloat = 17
+    static let tailHeight: CGFloat = 16
+    /// The send button inside the capsule.
+    static let sendButton: CGFloat = 28
+    /// The capsule grows to this many lines, then scrolls.
+    static let composerLines = 6
+    /// The picture of the conversation at the top, over its name.
+    static let headerAvatar: CGFloat = 36
+    /// The photo library sheet that opens in place of the keyboard.
+    static let pickerHeight: CGFloat = 340
     /// How near the end of the timeline still counts as reading the newest message.
     static let followSlack: CGFloat = 64
     /// The round buttons of a call.

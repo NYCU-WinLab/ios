@@ -3,8 +3,15 @@ import Foundation
 /// A failure to show: the portal's own refusal ("只有發起的人能結束群組通話") or what went wrong, in words.
 struct PortalError: LocalizedError, Equatable {
     let message: String
-    init(_ message: String) { self.message = message }
+    /// The HTTP status when the portal answered.
+    var status = 0
+    init(_ message: String, status: Int = 0) {
+        self.message = message
+        self.status = status
+    }
     var errorDescription: String? { message }
+    /// The portal said no (a Refusal, 400), rather than failing to answer.
+    var refused: Bool { status == 400 }
     static let signedOut = PortalError("請重新登入")
 }
 
@@ -50,7 +57,7 @@ final class Portal {
         guard status == 200 else {
             if status == 401 { throw PortalError.signedOut }
             let said = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
-            throw PortalError(said ?? "Portal 回應 \(status)")
+            throw PortalError(said ?? "Portal 回應 \(status)", status: status)
         }
         do { return try JSONDecoder.portal.decode(Output.self, from: data) }
         catch { throw PortalError("看不懂 Portal 的回應（\(name)）") }

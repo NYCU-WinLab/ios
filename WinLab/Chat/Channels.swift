@@ -70,6 +70,7 @@ struct ChannelsScreen: View {
                 // A notification can swap one open conversation for another at the same place in the path:
                 // a new id gives it a new model, not the last channel's.
                 ConversationScreen(channel: channel).id(channel.id)
+                    .environment(model)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

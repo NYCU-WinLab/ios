@@ -12,11 +12,15 @@ final class ConversationModel {
     private(set) var failed: String?
     /// The first page came back (or failed): the timeline shows only then, already at its newest message.
     private(set) var loaded = false
-    /// The lowest message in sight when the member stopped scrolling back, kept while the app runs so coming back
-    /// opens there; nil at the newest message.
-    var readingAt: String?
+    /// Where the member left this conversation, as the distance from the end of the timeline to the bottom of the
+    /// screen (nil: at the newest message). A plain stack has its full height at once, so the distance comes back
+    /// exactly.
+    var readingAt: CGFloat?
     /// The newest message is in sight: new messages are followed only then, so reading back never jumps.
     var atBottom = true
+    /// The distance from the end while scrolling: read only when the scroll stops, so it redraws nothing.
+    @ObservationIgnored var fromEnd: CGFloat = 0
+    @ObservationIgnored private var loadingOlder = false
     private var lastRead = 0
 
     /// A message on its way: shown under the timeline until the portal returns it, or with a retry when it failed.
@@ -54,13 +58,19 @@ final class ConversationModel {
         }
     }
 
-    func loadOlder(_ portal: Portal) async {
-        guard hasOlder, let first = messages.first else { return }
+    /// Reads the page before the first message, once at a time; returns the message that was first, for the
+    /// timeline to stay on it.
+    @discardableResult
+    func loadOlder(_ portal: Portal) async -> String? {
+        guard hasOlder, !loadingOlder, let first = messages.first else { return nil }
+        loadingOlder = true
+        defer { loadingOlder = false }
         guard let page = try? await portal.run(
             "list_messages", ["channel_id": channel.id, "before_seq": first.seq, "limit": 50], as: MessagePage.self)
-        else { return }
+        else { return nil }
         hasOlder = page.messages.count >= 50
         messages = page.messages + messages
+        return first.id
     }
 
     private func markRead(_ portal: Portal) async {
@@ -110,6 +120,14 @@ final class ConversationModel {
     }
 
     /// Puts the emoji on the message, or takes the member's own back.
+    /// Sets the member's whole choice in a poll, then reads the page again for the new counts.
+    func vote(_ portal: Portal, _ message: Message, _ options: [String]) async {
+        do {
+            try await portal.send("vote_poll", ["message_id": message.id, "option_ids": options])
+            await reload(portal)
+        } catch { failed = error.localizedDescription }
+    }
+
     func react(_ portal: Portal, _ message: Message, _ emoji: String) async {
         let mine = message.reactions.contains { $0.emoji == emoji && $0.mine }
         try? await portal.send(mine ? "remove_message_reaction" : "add_message_reaction",
