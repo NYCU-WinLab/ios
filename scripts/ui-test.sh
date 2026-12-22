@@ -38,6 +38,9 @@ for appearance in ${APPEARANCES:-light dark}; do
   xcodebuild -project WinLab.xcodeproj -scheme WinLab -destination "id=$SIM" -derivedDataPath build/dd \
     -resultBundlePath "build/$appearance.xcresult" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test-without-building -quiet ${TEST_ARGS:-} || status=1
   kill -INT $video && wait $video || true
+  # What iOS's widget service said about the app's widgets: a gallery without them says nothing itself.
+  xcrun simctl spawn "$SIM" log show --last 20m --style compact --predicate \
+    'process IN {"chronod", "Widgets"} AND eventMessage CONTAINS[c] "winlab"' 2>/dev/null | tail -400 > "$out/widget-service.txt" || true
   # -quiet hides why a test failed: print each failure.
   xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '
 import json, sys

@@ -63,6 +63,8 @@ final class WidgetTests: XCTestCase {
             guard tap(springboard.buttons["Edit"]), tap(springboard.buttons["Add Widget"]) else { continue }
             let search = springboard.searchFields.firstMatch
             guard search.waitForExistence(timeout: 10) else { continue }
+            sleep(3)
+            step("61-widget-list", springboard)
             search.tap()
             search.typeText("WinLab")
             _ = result.waitForExistence(timeout: 10)

@@ -59,10 +59,10 @@ private struct LabRows: View {
                 .widgetAccentable()
                 .frame(width: Control.icon)
                 .accessibilityHidden(true)
-            Text(words).fontWeight(.medium).lineLimit(wide ? 1 : 2).minimumScaleFactor(0.8).privacySensitive()
+            Text(words).fontWeight(.medium).foregroundStyle(Color.primary).lineLimit(wide ? 1 : 2).minimumScaleFactor(0.8).privacySensitive()
             if wide, let detail {
                 Spacer(minLength: Space.small)
-                Text(detail).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
+                Text(detail).foregroundStyle(Color.secondary).lineLimit(1).privacySensitive()
             }
         }
         .font(.subheadline)
@@ -75,14 +75,13 @@ private struct UnreadCircle: View {
     let lab: Lab
 
     var body: some View {
-        ZStack {
-            AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Image(systemName: "bubble.left.fill").font(.caption)
-                Text("\(lab.unread)").font(.title3.weight(.semibold)).minimumScaleFactor(0.6).lineLimit(1)
-            }
-            .padding(Space.tight)
+        VStack(spacing: 0) {
+            Image(systemName: "bubble.left.fill").font(.caption)
+            Text("\(lab.unread)").font(.title3.weight(.semibold)).minimumScaleFactor(0.6).lineLimit(1)
         }
+        .padding(Space.tight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { AccessoryWidgetBackground() }
         .clipShape(Circle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lab.unreadWords)
