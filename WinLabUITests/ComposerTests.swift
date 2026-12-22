@@ -25,8 +25,7 @@ final class ComposerTests: XCTestCase {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
             + (size.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        allowNotifications()
         // The newest conversation, first in the list at any text size.
         let row = app.staticTexts["聚餐"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))

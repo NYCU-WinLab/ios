@@ -13,8 +13,7 @@ final class NotificationActionTests: XCTestCase {
     func testReplyAndMarkRead() throws {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
 

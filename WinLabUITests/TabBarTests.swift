@@ -9,8 +9,7 @@ final class TabBarTests: XCTestCase {
     func testIconsOnly() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 3) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
         let bar = app.tabBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         for name in ["聊天", "今天", "雲端", "我"] {

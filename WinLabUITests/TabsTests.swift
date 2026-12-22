@@ -20,9 +20,7 @@ final class TabsTests: XCTestCase {
         for pair in stride(from: 0, to: more.count - 1, by: 2) { given[more[pair]] = more[pair + 1] }
         app.launchArguments = given.flatMap { [$0.key, $0.value] }
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        // Let the alert settle first: a tap while it animates in lands on the list under it.
-        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10), "the app opens on 聊天")
     }
 
@@ -59,7 +57,8 @@ final class TabsTests: XCTestCase {
         let dish = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "雞腿飯")).firstMatch
         XCTAssertTrue(dish.waitForExistence(timeout: 5))
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: dish)
-        waitForExpectations(timeout: 5)
+        // It takes a second; a busy CI Mac needs longer to look.
+        waitForExpectations(timeout: 20)
         sleep(1)
         shot("23-menu")
         dish.tap()
