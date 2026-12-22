@@ -106,8 +106,7 @@ final class DoorIntentTests: XCTestCase {
     private func signIn() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
     }
 

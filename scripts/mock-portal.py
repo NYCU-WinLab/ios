@@ -32,7 +32,7 @@ def person(pid, name, kind="member", avatar=None):
             "handle": "helper" if kind == "agent" else None, "avatar": avatar, "self": False}
 
 
-ME = person("00000000-0000-4000-8000-000000000001", "測試帳號")
+ME = person("00000000-0000-4000-8000-000000000001", "測試帳號", avatar="v1")
 ME_ACCOUNT = {"email": "test@example.com", "username": "test"}
 PEOPLE = [
     person("00000000-0000-4000-8000-000000000002", "王小明", avatar="v1"),
@@ -46,6 +46,7 @@ PICTURES = {
     PEOPLE[1]["id"]: "UklGRpoAAABXRUJQVlA4II4AAADQBQCdASpgAGAAPm02mEmkIqIhIOgAgA2JaQE6Ar2VAAAg+Eu9GmukG2rVlajedKyA/lLD7uZoAP7vsda0Xv/gN18W0y//ggtqPTDimxtsWvFDgyKaq/eNMawQgQa1w+kOkPvcofJmuIo7+OWLwQ7InLOZkjqR9Idevj0ojscnaBUV7SfF3IeuZsdPjAAA",
     PEOPLE[3]["id"]: "UklGRowAAABXRUJQVlA4IIAAAABwBgCdASpgAGAAPm02mEmkIqIhIOgAgA2JaQLlL/K28A9VcDQmukG2qhLF2RCFwWckyoMD3Qia0zmWzwAA/usTGBmPuT9L3/+A/iX9gRSQqM37MiUazhnwBxOMZS/AViT4GozmJecrThR7mzuVJqG7MashvNBzUwMYsesGAAAAAA==",
 }
+PICTURES[ME["id"]] = PICTURES[PEOPLE[1]["id"]]
 
 LINES = [
     "早安，今天的會議改到下午兩點。", "收到！", "投影片我放在雲端了，大家有空看一下。",
@@ -70,6 +71,7 @@ def channel(cid, kind, name, minutes_ago, unread=0, mentions=0, peer=None, winla
 
 
 RICH = "10000000-0000-4000-8000-000000000009"
+READING = "10000000-0000-4000-8000-000000000006"
 LONG = "10000000-0000-4000-8000-000000000010"
 SENIOR = person("00000000-0000-4000-8000-000000000006", "測試學長")
 CHANNELS = [
@@ -81,7 +83,7 @@ CHANNELS = [
     channel("10000000-0000-4000-8000-000000000004", "public", "WinLab", 40, unread=1, winlab=True,
             announcements=1),
     channel("10000000-0000-4000-8000-000000000005", "dm", PEOPLE[3]["display_name"], 90, peer=PEOPLE[3]),
-    channel("10000000-0000-4000-8000-000000000006", "private", "論文讀書會", 180, unread=3, mentions=1),
+    channel(READING, "private", "論文讀書會", 180, unread=3, mentions=1),
     channel("10000000-0000-4000-8000-000000000007", "dm", PEOPLE[2]["display_name"], 600, peer=PEOPLE[2]),
     channel("10000000-0000-4000-8000-000000000008", "public", "便當", 1440, unread=12, notify="none"),
 ]
@@ -216,14 +218,20 @@ GROUPS = [{"id": "72000000-0000-4000-8000-000000000001", "name": "飯量", "requ
           {"id": "72000000-0000-4000-8000-000000000002", "name": "加點", "required": False, "multiple": True,
            "values": [{"id": "72100000-0000-4000-8000-000000000003", "label": "加蛋", "priceDelta": 10},
                       {"id": "72100000-0000-4000-8000-000000000004", "label": "加菜", "priceDelta": 15}]}]
+# Everyone in the lab, as list_members gives them: the people of the chat and a few more, some without a picture.
+MEMBERS = [ME, *PEOPLE[:3], SENIOR] + [person(f"00000000-0000-4000-8000-0000000001{i:02d}", name)
+                                       for i, name in enumerate(["張雅婷", "李志豪", "黃淑芬", "吳建宏"])]
 STATE = {"door": 0, "lines": [], "to_rate": True}
-OTHERS = [("王小明", "雞腿飯", 110), ("陳美玲", "排骨飯", 100), ("林大華", "牛肉麵", 130)]
+OTHERS = [(PEOPLE[0], "雞腿飯", 110), (PEOPLE[1], "排骨飯", 100), (PEOPLE[2], "牛肉麵", 130)]
 
 
 def bento_order(_):
-    lines = [{"id": f"73000000-0000-4000-8000-00000000000{i}", "userId": f"other-{i}", "member": who,
+    lines = [{"id": f"73000000-0000-4000-8000-00000000000{i}", "userId": who["id"], "member": who["display_name"],
               "menuItemId": None, "name": dish, "options": [], "price": cost, "createdAt": iso(NOW)}
              for i, (who, dish, cost) in enumerate(OTHERS)] + STATE["lines"]
+    totals = {}
+    for line in lines:
+        totals[line["userId"], line["member"]] = totals.get((line["userId"], line["member"]), 0) + line["price"]
     return {"order": {"id": ORDER, "date": TODAY_DATE, "batch": None, "status": "open", "closedAt": None,
                       "createdAt": iso(NOW), "restaurantId": "r1"},
             "restaurant": {"id": "r1", "name": "好味便當", "phone": "03-0000000", "mapUrl": None, "menuImage": None},
@@ -231,6 +239,8 @@ def bento_order(_):
             "optionGroups": GROUPS, "lines": lines, "myRatings": {},
             "toRate": [{"menuItemId": MENU[1][0], "name": "排骨飯", "orderId": "old", "date": "2026-01-01"}]
             if STATE["to_rate"] else [],
+            "people": [{"userId": uid, "name": name, "total": total, "lines": []}
+                       for (uid, name), total in sorted(totals.items(), key=lambda t: -t[1])],
             "totals": {"people": len(lines), "dishes": len(lines), "total": sum(l["price"] for l in lines)},
             "dishes": []}
 
@@ -254,12 +264,26 @@ def rate(_):
     return {"ok": True}
 
 
-def meeting(mid, title, start, end, room, by="other", lab=False):
+def email(p):
+    return ME_ACCOUNT["email"] if p is ME else f"user{p['id'][-3:]}@example.com"
+
+
+def meeting(mid, title, start, end, room, by="other", lab=False, people=(), guests=(), group=None, agenda=None):
+    # As the portal keeps them: a name and an email, in any case; the picture comes from list_members.
+    attendees = [{"name": p["display_name"], "email": email(p).upper()} for p in people]
+    attendees += [{"name": name, "email": f"guest{i}@example.org"} for i, name in enumerate(guests)]
+    if lab:
+        attendees = [{"name": "WinLab", "email": "everyone@example.com"}]
     return {"id": mid, "title": title, "date": TODAY_DATE, "startTime": start, "endTime": end, "room": room,
-            "online": room is None, "externalUrl": None, "status": "booked", "meetingPrefix": None, "agenda": None,
-            "groupName": None, "attendees": [], "seriesId": None, "seriesDate": None,
+            "online": room is None, "externalUrl": None, "status": "booked", "meetingPrefix": group, "agenda": agenda,
+            "groupName": group, "attendees": attendees, "seriesId": None, "seriesDate": None,
             "labMeetingId": "lab" if lab else None, "requestedBy": by, "requestedByName": "", "cancelledAt": None,
-            "meeting": None}
+            "meeting": {"status": "success", "joinUrl": f"https://meet.example.com/r/{mid}", "error": None}
+            if room is None else None}
+
+
+def someone(p):
+    return {"id": p["id"], "name": p["display_name"]}
 
 
 def open_door(_):
@@ -275,9 +299,21 @@ TODAY = {
     "add_bento_order_item": add_item,
     "rate_bento_dish": rate,
     "list_meetings": lambda _: {"bookings": [
-        meeting("m1", "實驗室週會", "10:00:00", "12:00:00", "B09 會議室", lab=True),
-        meeting("m2", "專題討論", "14:00:00", "15:00:00", "EC 523", by=ME["id"]),
-        meeting("m3", "論文口試演練", "16:30:00", "17:30:00", None)]},
+        meeting("m1", "實驗室週會", "10:00:00", "12:00:00", None, lab=True, group="winlab"),
+        meeting("m2", "專題討論", "13:00:00", "14:00:00", "EC 523", people=[PEOPLE[0]], group="edge"),
+        meeting("m3", "邊緣運算平台第二季整合測試進度與下一階段分工討論", "14:00:00", "15:00:00", "EC 600", group="edge",
+                people=[PEOPLE[0], PEOPLE[1], ME, PEOPLE[2]]),
+        meeting("m4", "Meeting", "15:00:00", "16:00:00", None, people=MEMBERS[1:], guests=["Alex Guest"],
+                group="5g", agenda="1. 上週進度\n2. 量測結果\n3. 下週分工"),
+        meeting("m5", "論文口試演練", "16:30:00", "17:30:00", "EC 523", by=ME["id"])]},
+    "list_members": lambda _: [{"id": p["id"], "name": p["display_name"], "username": f"user{p['id'][-3:]}",
+                                "email": email(p), "avatar": p["avatar"], "active": True} for p in MEMBERS],
+    "list_project_groups": lambda _: {"groups": [
+        {"name": name, "label": label, "gitlabLinked": False, "members": [], "unmailable": []}
+        for name, label in (("edge", "邊緣運算"), ("5g", "5G 專題"))]},
+    "get_next_lab_meeting": lambda _: {"meeting": {
+        "date": TODAY_DATE, "location": "B09 會議室", "startsAt": "10:00", "kind": "regular", "title": None,
+        "presenter": someone(PEOPLE[1]), "questioners": [someone(PEOPLE[0]), someone(SENIOR)]}},
     "get_door_status": lambda _: {"configured": True, "online": True},
     "open_door": open_door,
 }
@@ -362,6 +398,10 @@ def messages_of(cid):
                     "refs": [], "deleted": False, "at": iso(at), "edited_at": None, "reply_to": None,
                     "attachments": [], "call": None,
                     "reactions": [{"emoji": "👍", "count": 2, "mine": False}] if seq % 9 == 0 else []})
+    if cid == READING:
+        out[57].update(body="", call={"id": "90000000-0000-4000-8000-000000000001", "channel_id": cid,
+                                      "state": "active", "ended_at": None, "minutes": None,
+                                      "in_call": [voter(p) for p in PEOPLE[:3]]})
     if c["winlab"]:
         out[57].update(thread_title="實驗室大掃除", body="週六早上 9 點大掃除，請大家準時到。",
                        announcement={"id": "60000000-0000-4000-8000-000000000001", "unread": True, "readers": None})
@@ -453,6 +493,15 @@ def push(body):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        started = time.monotonic()
+        try:
+            self.post()
+        finally:
+            took = time.monotonic() - started
+            if took > 3:
+                print(f"mock portal took {took:.0f} s for {self.path}", flush=True)
+
+    def post(self):
         name = self.path.rsplit("/", 1)[-1]
         length = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
@@ -546,10 +595,27 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # The app opens a connection per request, a dozen at once when it starts; the default line of 5 turns some away.
+    request_queue_size = 128
+
+
+def heartbeat():
+    """Says when this process stood still: the CI Mac gave it no time, so what the tests saw was not the app."""
+    last = time.monotonic()
+    while True:
+        time.sleep(1)
+        now = time.monotonic()
+        if now - last > 3:
+            print(f"mock portal stood still for {now - last:.0f} s, load {os.getloadavg()[0]:.0f}", flush=True)
+        last = now
+
+
 if __name__ == "__main__":
     import threading
 
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = Server(("127.0.0.1", PORT), Handler)
+    threading.Thread(target=heartbeat, daemon=True).start()
     server.daemon_threads = True
     server.idle = threading.Event()
     print(f"mock portal on http://127.0.0.1:{PORT}", flush=True)

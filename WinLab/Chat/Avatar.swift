@@ -9,16 +9,19 @@ struct PersonAvatar: View {
     var size: CGFloat = Control.field
     @State private var image: UIImage?
 
+    /// The small picture (96 px) is enough for a row; a larger place asks for 256 px.
+    private var large: Bool { size > Control.field }
+
     var body: some View {
         Avatar(image: image, initial: person?.initial ?? "?", size: size)
-            .task(id: Avatars.key(person)) {
-                image = await Avatars.shared.image(person, portal: portal)
+            .task(id: Avatars.key(person, large: large)) {
+                image = await Avatars.shared.image(person, large: large, portal: portal)
             }
     }
 }
 
-/// The pictures of members and agents: get_member_avatar and get_agent_avatar (96 px), kept by id and version in
-/// memory and on disk, so a list shows them at once and a new picture (a new version) is fetched once.
+/// The pictures of members and agents: get_member_avatar and get_agent_avatar (96 or 256 px), kept by id and version
+/// in memory and on disk, so a list shows them at once and a new picture (a new version) is fetched once.
 @MainActor
 final class Avatars {
     static let shared = Avatars()
@@ -26,14 +29,14 @@ final class Avatars {
     private var loading: [String: Task<UIImage?, Never>] = [:]
     private let folder = URL.cachesDirectory.appending(path: "avatars")
 
-    /// kind-id-version, or nil for someone without a picture.
-    static func key(_ person: Person?) -> String? {
+    /// kind-id-version, with the size when large; nil for someone without a picture.
+    static func key(_ person: Person?, large: Bool) -> String? {
         guard let person, let id = person.id, let version = person.avatar else { return nil }
-        return "\(person.kind ?? "member")-\(id)-\(version)"
+        return "\(person.kind ?? "member")-\(id)-\(version)\(large ? "-large" : "")"
     }
 
-    func image(_ person: Person?, portal: Portal) async -> UIImage? {
-        guard let key = Self.key(person), let person, let id = person.id else { return nil }
+    func image(_ person: Person?, large: Bool, portal: Portal) async -> UIImage? {
+        guard let key = Self.key(person, large: large), let person, let id = person.id else { return nil }
         if let image = memory[key] { return image }
         if let task = loading[key] { return await task.value }
         let file = folder.appending(path: key)
@@ -44,7 +47,7 @@ final class Avatars {
             // null (no picture) and a failure both leave the initial.
             guard let picture = try? await portal.run(
                 agent ? "get_agent_avatar" : "get_member_avatar",
-                [agent ? "agent_id" : "user_id": id, "size": "small"], as: Picture?.self),
+                [agent ? "agent_id" : "user_id": id, "size": large ? "large" : "small"], as: Picture?.self),
                 let data = Data(base64Encoded: picture.base64), let image = UIImage(data: data)
             else { return nil }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

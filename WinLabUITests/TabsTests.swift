@@ -20,16 +20,14 @@ final class TabsTests: XCTestCase {
         for pair in stride(from: 0, to: more.count - 1, by: 2) { given[more[pair]] = more[pair + 1] }
         app.launchArguments = given.flatMap { [$0.key, $0.value] }
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        // Let the alert settle first: a tap while it animates in lands on the list under it.
-        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10), "the app opens on 聊天")
     }
 
     func testToday() {
         start()
         tab("今天")
-        XCTAssertTrue(app.staticTexts["實驗室週會"].waitForExistence(timeout: 10), "today's meetings")
+        XCTAssertTrue(meeting("實驗室週會").waitForExistence(timeout: 10), "today's meetings")
         XCTAssertTrue(app.staticTexts["好味便當"].exists, "today's lunch order")
         sleep(1)
         shot("20-today")
@@ -59,7 +57,8 @@ final class TabsTests: XCTestCase {
         let dish = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "雞腿飯")).firstMatch
         XCTAssertTrue(dish.waitForExistence(timeout: 5))
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: dish)
-        waitForExpectations(timeout: 5)
+        // It takes a second; a busy CI Mac needs longer to look.
+        waitForExpectations(timeout: 20)
         sleep(1)
         shot("23-menu")
         dish.tap()
@@ -74,11 +73,49 @@ final class TabsTests: XCTestCase {
         shot("25-ordered")
     }
 
+    /// Who is in each meeting: a stack on the row, everyone in the sheet, the member first.
+    func testMeetings() {
+        start()
+        tab("今天")
+        // The project group's name shows once the groups are read; a meeting left at "Meeting" goes by it.
+        let nine = meeting("5G 專題")
+        XCTAssertTrue(nine.waitForExistence(timeout: 10), "a meeting without a title goes by its group")
+        XCTAssertTrue(nine.label.contains("王小明") && nine.label.contains("Alex Guest"), "everyone is read out: \(nine.label)")
+        let four = meeting("第二季整合測試")
+        XCTAssertTrue(four.label.contains("EC 600，邊緣運算"), "the room and the group: \(four.label)")
+        XCTAssertTrue(four.label.contains("測試帳號、王小明、陳美玲、林大華"), "the member first: \(four.label)")
+        XCTAssertEqual(four.value as? String, "我的")
+        let lab = meeting("實驗室週會")
+        XCTAssertTrue(lab.label.contains("B09 會議室") && lab.label.contains("陳美玲、王小明、測試學長"),
+                      "the lab meeting's place, presenter and questioners: \(lab.label)")
+        app.swipeUp()
+        sleep(2)
+        shot("26-meetings")
+
+        nine.tap()
+        XCTAssertTrue(app.buttons["join-meeting"].waitForExistence(timeout: 5), "an online meeting can be joined")
+        sleep(1)
+        shot("27-meeting")
+        // The first swipe grows the sheet, the next ones scroll to its end.
+        let guest = app.descendants(matching: .any)["Alex Guest"].firstMatch
+        for _ in 0..<4 where !(guest.exists && guest.isHittable) { app.swipeUp(); sleep(1) }
+        XCTAssertTrue(guest.exists, "a guest is listed too")
+        sleep(1)
+        shot("28-meeting-people")
+        app.buttons["關閉"].tap()
+        XCTAssertTrue(lab.waitForExistence(timeout: 5))
+        lab.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "報告人"))
+            .firstMatch.waitForExistence(timeout: 5), "who presents")
+        sleep(1)
+        shot("29-lab-meeting")
+    }
+
     /// The button half full, for the picture; and the way VoiceOver and Reduce Motion take: a question first.
     func testDoorOtherWays() {
         start(["-doorProgress", "0.5"])
         tab("今天")
-        XCTAssertTrue(app.staticTexts["實驗室週會"].waitForExistence(timeout: 10))
+        XCTAssertTrue(meeting("實驗室週會").waitForExistence(timeout: 10))
         sleep(1)
         shot("21-door-half")
         app.terminate()
@@ -129,6 +166,12 @@ final class TabsTests: XCTestCase {
         tab("我")
         XCTAssertTrue(app.staticTexts["測試帳號"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["登出"].exists)
+        // The member's own picture, not the grey first letter (issue 39): it has a colour where the letter has none.
+        let profile = app.descendants(matching: .any)["profile"].firstMatch
+        let coloured = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            Self.colour(profile.screenshot().image, x: 28) > 40
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [coloured], timeout: 10), .completed, "the member's picture shows")
         sleep(1)
         shot("40-me")
     }
@@ -151,6 +194,33 @@ final class TabsTests: XCTestCase {
         sleep(1)
         shot("12-back")
         XCTAssertTrue(today.isHittable, "the tab bar comes back on the list")
+    }
+
+    /// A live call's card shows who is in it, as on the website.
+    func testCallCard() {
+        start()
+        app.staticTexts["論文讀書會"].tap()
+        XCTAssertTrue(app.staticTexts["通話中"].waitForExistence(timeout: 10), "the call's card")
+        XCTAssertTrue(app.descendants(matching: .any)["王小明、陳美玲、林大華"].firstMatch.exists, "who is in the call")
+        sleep(1)
+        shot("13-call-card")
+    }
+
+    private func meeting(_ words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'meeting' AND label CONTAINS %@", words)).firstMatch
+    }
+
+    /// How coloured a picture is `x` points from its left edge, halfway down: 0 for any grey.
+    private static func colour(_ image: UIImage, x: CGFloat) -> Int {
+        guard let whole = image.cgImage else { return 0 }
+        let at = CGRect(x: Int(x * image.scale), y: whole.height / 2, width: 1, height: 1)
+        guard let one = whole.cropping(to: at) else { return 0 }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!)
     }
 
     private func option(_ label: String) -> XCUIElement {

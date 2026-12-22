@@ -24,9 +24,7 @@ final class ChatTests: XCTestCase {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
         // The app asks once for notifications: answer it so the alert does not cover the screens.
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        // Let the alert settle first: a tap while it animates in lands on the list under it.
-        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
 
         // The list: 頻道 then 私訊, with pictures.
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
@@ -90,9 +88,7 @@ final class ChatTests: XCTestCase {
     func testRich() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        // Let the alert settle first: a tap while it animates in lands on the list under it.
-        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["聚餐"].firstMatch.waitForExistence(timeout: 10))
         open("聚餐")
         XCTAssertTrue(app.staticTexts["這是聚餐頻道最新的一則訊息"].waitForExistence(timeout: 10))
@@ -156,9 +152,7 @@ final class ChatTests: XCTestCase {
     func testUnread() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        // Let the alert settle first: a tap while it animates in lands on the list under it.
-        if allow.waitForExistence(timeout: 5) { sleep(1); allow.tap(); _ = allow.waitForNonExistence(timeout: 5) }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].firstMatch.waitForExistence(timeout: 10))
         let counted = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", "則未讀"))
         XCTAssertGreaterThan(counted.count, 0, "the list shows unread counts")
@@ -179,8 +173,7 @@ final class ChatTests: XCTestCase {
     func testFilePreview() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["聚餐"].firstMatch.waitForExistence(timeout: 10))
         open("聚餐")
         let menu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "聚餐菜單")).firstMatch
@@ -233,8 +226,7 @@ final class ChatTests: XCTestCase {
     func testLongMessages() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].firstMatch.waitForExistence(timeout: 10))
         app.swipeUp()
         open("測試學長")

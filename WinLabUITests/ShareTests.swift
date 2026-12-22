@@ -21,8 +21,7 @@ final class ShareTests: XCTestCase {
         try hold(true)
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock", "-shareHold", "1"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        allowNotifications()
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
 
         photos.launch()

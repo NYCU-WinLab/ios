@@ -24,6 +24,8 @@ final class Portal {
     let base: URL
     /// The signed-in member (whoami), to tell their own messages apart.
     private(set) var me: Me?
+    /// The lab's members with the version of their pictures (list_members); empty until a screen asks.
+    private(set) var members: [Member] = []
     /// The last change MainTabs heard on its one stream, numbered so the same name twice still counts: screens
     /// outside chat watch this instead of opening a stream each.
     var lastChange: (number: Int, name: String) = (0, "")
@@ -41,6 +43,11 @@ final class Portal {
 
     func loadMe() async {
         if me == nil { me = try? await run("whoami", as: Me.self) }
+    }
+
+    /// Reads the members again, so a picture changed on the website shows. A failure keeps the ones read before.
+    func loadMembers() async {
+        if let read = try? await run("list_members", as: [Member].self) { members = read }
     }
 
     /// Runs one action and decodes its result.

@@ -72,6 +72,8 @@ struct CallCard: Decodable, Hashable {
     let state: String
     let ended_at: Date?
     let minutes: Double?
+    /// Who is in the call now.
+    let in_call: [Person]?
 
     var live: Bool { ended_at == nil && (state == "active" || state == "ringing") }
 }
@@ -191,6 +193,18 @@ struct MessagePage: Decodable {
     let last_seq: Int
     let last_read_seq: Int
     let messages: [Message]
+}
+
+/// One of the lab's members (list_members): the one source of who has a picture, for the places whose own action
+/// gives an id or an email only.
+struct Member: Decodable {
+    let id: String
+    let name: String
+    let username: String?
+    let email: String?
+    let avatar: String?
+
+    var person: Person { Person(id: id, kind: "member", display_name: name, note: nil, avatar: avatar) }
 }
 
 struct Me: Decodable {

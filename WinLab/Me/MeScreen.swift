@@ -24,6 +24,7 @@ struct MeScreen: View {
                     .padding(.vertical, Space.tight)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("profile")
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     if let email = portal.me?.email {
                         LabeledContent("信箱", value: email)
                     }
@@ -51,12 +52,18 @@ struct MeScreen: View {
             .belowLargeTitle()
             .navigationTitle("我")
         }
-        .task { await portal.loadMe() }
+        // Each time the tab shows, so a picture changed on the website is here too.
+        .task {
+            await portal.loadMe()
+            await portal.loadMembers()
+        }
     }
 
-    /// The round mark with the member's first letter, as the chat shows someone without a picture.
+    /// The member with their picture; until the members are read, their first letter (whoami has no picture).
     private var person: Person? {
-        portal.me.map { Person(id: $0.id, kind: "member", display_name: $0.name, note: nil, avatar: nil) }
+        guard let me = portal.me else { return nil }
+        return portal.members.first { $0.id == me.id }?.person
+            ?? Person(id: me.id, kind: "member", display_name: me.name, note: nil, avatar: nil)
     }
 
     static var version: String {
