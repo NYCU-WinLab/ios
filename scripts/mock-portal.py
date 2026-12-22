@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -374,6 +375,8 @@ SENT = []
 READS = []
 # A debug share sheet started with `-shareHold 1` waits to read what was shared while this is set (issue 30).
 HOLD = {"hold": False}
+# How the mock answers a vote: at once, only once let go (hold), or never (refuse).
+VOTING = {"hold": False, "refuse": False}
 
 
 def run(name, body):
@@ -403,6 +406,10 @@ def run(name, body):
         last = every[-1]["seq"]
         return {"channel_id": body["channel_id"], "last_seq": last, "last_read_seq": last, "messages": shown}
     if name == "vote_poll":
+        while VOTING["hold"]:
+            time.sleep(0.1)
+        if VOTING["refuse"]:
+            raise Refusal("投票已結束")
         VOTES["open"] = body.get("option_ids", [])
         return {"ok": True}
     if name == "get_card":
@@ -453,6 +460,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/test/share-hold":
                 HOLD["hold"] = bool(body.get("hold"))
                 answer = HOLD
+            elif self.path == "/test/voting":
+                VOTING.update({k: bool(body.get(k)) for k in VOTING})
+                answer = VOTES
             elif self.path == "/test/reset":
                 STATE.update(door=0, lines=[], to_rate=True)
                 answer = STATE

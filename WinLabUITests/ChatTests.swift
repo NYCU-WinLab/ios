@@ -112,26 +112,39 @@ final class ChatTests: XCTestCase {
         for kind in ["map", "card-bento", "card-meeting", "card-wiki"] {
             XCTAssertTrue(any[kind].firstMatch.exists, "\(kind) is drawn")
         }
-        timeline.swipeDown()
-        timeline.swipeDown()
-        sleep(1)
-        // One name over a run of one person's messages, not one per message.
+        // Up to the first message: how far a swipe goes depends on how fast the simulator is.
+        let first = app.staticTexts["週五要聚餐嗎？"].firstMatch
         let names = app.staticTexts.matching(identifier: "sender").matching(NSPredicate(format: "label == %@", "王小明"))
+        for _ in 0..<6 where !(first.isHittable && names.firstMatch.isHittable) {
+            timeline.swipeDown()
+            sleep(1)
+        }
+        // One name over a run of one person's messages, not one per message.
         let inSight = (0..<names.count).filter { names.element(boundBy: $0).isHittable }.count
         XCTAssertEqual(inSight, 1, "the sender's name shows once over the run")
         shot("10-rich-top")
-        // A vote moves the member's choice (the mock keeps it across runs, so either way round).
+        // A vote shows while the portal has not answered yet (the mock keeps the choice across runs, so either way
+        // round), and stays once it has.
         let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "燒肉 ")).firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 5), "the poll's options are buttons")
-        // A tap while the list still glides only stops it: let the swipes settle first.
-        sleep(1)
         let chosen = option.label.hasSuffix("已選")
-        option.tap()
         let flipped = NSPredicate(format: chosen ? "NOT (label ENDSWITH %@)" : "label ENDSWITH %@", "已選")
-        expectation(for: flipped, evaluatedWith: option)
-        waitForExpectations(timeout: 10)
-        sleep(1)
+        let before = voting(hold: true)
+        option.tap()
+        wait(for: [XCTNSPredicateExpectation(predicate: flipped, object: option)], timeout: 10)
+        XCTAssertEqual(voting(hold: true), before, "the portal has not answered yet")
+        let choice = option.label
+        XCTAssertNotEqual(voting(hold: false, until: before), before, "the portal hears the vote")
+        sleep(2)
+        XCTAssertEqual(option.label, choice, "the vote stays once the page is read again")
         shot("11-voted")
+
+        // A vote the portal refuses goes back.
+        _ = voting(refuse: true)
+        option.tap()
+        sleep(2)
+        XCTAssertEqual(option.label, choice, "a refused vote goes back")
+        _ = voting()
 
         // The + opens the photo library as a sheet in place of the keyboard.
         app.buttons["plus"].tap()
@@ -231,6 +244,27 @@ final class ChatTests: XCTestCase {
         app.swipeDown()
         sleep(2)
         shot("15-long-top")
+    }
+
+    /// How the mock portal answers votes from now on; returns the choice it holds. With `until`, waits for another.
+    private func voting(hold: Bool = false, refuse: Bool = false, until old: [String]? = nil) -> [String] {
+        var held: [String] = []
+        for _ in 0..<20 {
+            var request = URLRequest(url: URL(string: portal + "/test/voting")!)
+            request.httpMethod = "POST"
+            request.httpBody = try? JSONSerialization.data(withJSONObject: ["hold": hold, "refuse": refuse])
+            let done = expectation(description: "voting")
+            nonisolated(unsafe) var out = Data()
+            URLSession.shared.dataTask(with: request) { data, _, _ in
+                out = data ?? Data()
+                done.fulfill()
+            }.resume()
+            wait(for: [done], timeout: 10)
+            held = (try? JSONSerialization.jsonObject(with: out) as? [String: [String]])?["open"] ?? []
+            if old == nil || held != old { break }
+            usleep(500_000)
+        }
+        return held
     }
 
     /// Opens a conversation from the list by its name, as text or as the row's button.

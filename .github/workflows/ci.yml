@@ -19,36 +19,51 @@ jobs:
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           brew install xcodegen
-      - name: Build for the simulator (unsigned)
+      - name: Build the app and its UI tests for the simulator (unsigned)
         run: |
           xcodegen generate
           xcodebuild -project WinLab.xcodeproj -scheme WinLab \
-            -destination "generic/platform=iOS Simulator" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build -quiet
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=arm64 \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build-for-testing -quiet
+          tar -czf build/products.tar.gz -C build/dd/Build Products
+      - uses: actions/upload-artifact@v4
+        with:
+          name: products
+          path: build/products.tar.gz
+          retention-days: 1
 
-  # Light and dark share nothing: one Mac each, at the same time.
+  # One build, then four Macs at once: light and dark, each in two groups (scripts/ui-test.sh). Together they run
+  # every test. A run with test_args names its own tests, so it takes one Mac per appearance.
   ui-tests:
+    needs: build
     runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
         appearance: [light, dark]
+        group: ${{ fromJSON(inputs.test_args && '["all"]' || '["app", "system"]') }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: products
+          path: build
       - name: Toolchain
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-          brew install xcodegen
+          tar -xzf build/products.tar.gz -C build
       - name: UI tests against the mock portal
         env:
           APPEARANCES: ${{ matrix.appearance }}
+          TEST_GROUP: ${{ matrix.group }}
           TEST_ARGS: ${{ inputs.test_args }}
+          PRODUCTS: build/Products
         run: scripts/ui-test.sh
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shots-${{ matrix.appearance }}
+          name: shots-${{ matrix.appearance }}-${{ matrix.group }}
           path: |
             build/shots
             !build/shots/**/*.mov
@@ -56,7 +71,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: recording-${{ matrix.appearance }}
+          name: recording-${{ matrix.appearance }}-${{ matrix.group }}
           path: build/shots/**/*.mov
 
   pr-title:
