@@ -43,10 +43,7 @@ final class DoorIntentTests: XCTestCase {
         signIn()
         let before = doorOpenings()
         XCUIDevice.shared.press(.home)
-        // Control Center: down from the top right corner.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.01))
-            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.6)))
-        sleep(2)
+        openControlCenter()
         step("94-control-center", springboard)
         // An empty spot held down starts editing.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).press(forDuration: 1.5)
@@ -55,28 +52,40 @@ final class DoorIntentTests: XCTestCase {
         guard tap("Add a Control", in: springboard) else { return XCTFail("controls can be added") }
         sleep(2)
         step("96-control-gallery", springboard)
+        // The gallery lists a control some seconds after its app was installed: search again until it does.
         let search = springboard.searchFields.firstMatch
-        if search.waitForExistence(timeout: 5) {
-            search.tap()
+        guard search.waitForExistence(timeout: 10) else { return XCTFail("the gallery can be searched") }
+        let control = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "開實驗室的門")).firstMatch
+        for _ in 0..<8 where !control.exists {
+            if springboard.buttons["Clear text"].exists { springboard.buttons["Clear text"].tap() } else { search.tap() }
             search.typeText("WinLab")
-            sleep(2)
+            _ = control.waitForExistence(timeout: 8)
         }
         step("97-control-search", springboard)
-        guard tap("開實驗室的門", in: springboard) || tap("開門", in: springboard) else {
-            return XCTFail("the control is in the gallery")
-        }
+        guard tap("開實驗室的門", in: springboard) else { return XCTFail("the control is in the gallery") }
         sleep(2)
         step("98-control-added", springboard)
-        // Leave editing, then the member's tap.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).tap()
-        sleep(1)
         XCTAssertEqual(doorOpenings(), before, "adding the control opens nothing")
-        guard tap("開門", in: springboard) || tap("開實驗室的門", in: springboard) else {
-            return XCTFail("the control is in Control Center")
-        }
+
+        // Closed and opened again, as a member would; then one tap.
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        openControlCenter()
+        step("98-control-ready", springboard)
+        guard tap("開實驗室的門", in: springboard) else { return XCTFail("the control is in Control Center") }
         XCTAssertNotNil(host(showing: "門開了", among: [springboard]), "a notification tells the result")
         step("99-control-opened", springboard)
         XCTAssertEqual(doorOpenings(), before + 1, "one tap opens the door once")
+    }
+
+    /// Down from the top right corner.
+    private func openControlCenter() {
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.01))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.6)))
+        sleep(2)
     }
 
     /// The app once, signed in to the mock portal: a debug build keeps both for its extensions.
