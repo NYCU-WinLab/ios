@@ -12,7 +12,7 @@ final class TodayModel {
 
     func load(_ portal: Portal) async {
         await portal.loadMe()
-        let today = Self.today
+        let today = Taipei.today
         async let orders = portal.run("list_bento_orders", ["limit": 5], as: BentoOrderList.self)
         async let booked = portal.run("list_meetings", ["date": today, "days": 1], as: MeetingList.self)
         async let door = portal.run("get_door_status", as: DoorStatus.self)
@@ -28,20 +28,14 @@ final class TodayModel {
             failed = nil
         } catch { failed = error.localizedDescription }
         loaded = true
+        // Every order and booking in the app reads here again: the widgets follow.
+        Lab.reload()
     }
 
     /// The member's own lines on today's order.
     func mine(_ me: Me?) -> [BentoOrder.Line] {
         guard let me, let order else { return [] }
         return order.lines.filter { $0.userId == me.id }
-    }
-
-    /// Today in Taipei, as the portal names days.
-    static var today: String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Taipei")!
-        let parts = calendar.dateComponents([.year, .month, .day], from: .now)
-        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 }
 

@@ -279,6 +279,9 @@ TODAY = {
         meeting("m3", "論文口試演練", "16:30:00", "17:30:00", None)]},
     "get_door_status": lambda _: {"configured": True, "online": True},
     "open_door": open_door,
+    "get_next_lab_meeting": lambda _: {"meeting": {"id": "lab", "date": TODAY_DATE, "startsAt": "15:30:00",
+                                                   "kind": "regular", "title": "", "location": "EC 523",
+                                                   "presenter": {"id": "other-0", "name": "王小明"}}},
 }
 
 
@@ -421,6 +424,8 @@ def run(name, body):
         return {"id": "20000000-0000-4000-8000-000000000001"}
     if name == "list_calls":
         return {"calls": []}
+    if name == "get_unread":
+        return {"count": sum(c["unread"] for c in CHANNELS if c.get("notify") != "none"), "first": None}
     if name in TODAY:
         return TODAY[name](body)
     if name in CLOUD:

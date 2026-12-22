@@ -138,15 +138,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.notification-service
         TARGETED_DEVICE_FAMILY: "1"
-  # Controls and widgets (issue 25): 開門 in Control Center.
+  # Controls and widgets (issue 25): the lab widget, and the door in Control Center.
   Widgets:
     type: app-extension
     platform: iOS
     sources:
       - Widgets
       - WinLab/Door/OpenDoor.swift
+      - WinLab/Widget
+      - WinLab/Today/TodayModels.swift
       - WinLab/Portal
       - WinLab/App/DebugLaunch.swift
+    dependencies:
+      - package: WinLabUI
     entitlements:
       path: Widgets/Widgets.entitlements
       properties:

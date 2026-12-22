@@ -4,6 +4,7 @@ import WidgetKit
 @main
 struct WinLabWidgets: WidgetBundle {
     var body: some Widget {
+        LabWidget()
         DoorControl()
     }
 }

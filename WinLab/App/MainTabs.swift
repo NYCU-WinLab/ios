@@ -11,6 +11,8 @@ struct MainTabs: View {
     @State private var chats = ChannelsModel()
     @State private var place = Place.chat
     @Binding var open: String?
+    /// The tab a widget asks for.
+    @Binding var go: Place?
 
     var body: some View {
         TabView(selection: $place) {
@@ -39,6 +41,10 @@ struct MainTabs: View {
         }
         // A notification or a call opens a conversation: that is in the chat tab.
         .onChange(of: open) { _, id in if id != nil { place = .chat } }
+        .onChange(of: go, initial: true) {
+            if let go { place = go }
+            go = nil
+        }
     }
 
     /// A tab shows its symbol only, as Instagram does: outlined, filled when chosen, drawn at Metrics.tabIcon.

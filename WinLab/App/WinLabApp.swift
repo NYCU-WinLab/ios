@@ -56,26 +56,41 @@ struct RootView: View {
     @Environment(Calls.self) private var calls
     @Environment(Push.self) private var push
     @State private var open: String?
+    @State private var go: MainTabs.Place?
+
+    @ViewBuilder private var screen: some View {
+        if portal.auth.signedIn {
+            MainTabs(open: $open, go: $go)
+                .task {
+                    await portal.loadMe()
+                    await push.start()
+                }
+        } else {
+            SignInScreen()
+        }
+    }
 
     var body: some View {
         Group {
-            if portal.auth.signedIn {
-                MainTabs(open: $open)
-                    .task {
-                        await portal.loadMe()
-                        await push.start()
-                    }
-            } else {
-                SignInScreen()
-            }
+            #if DEBUG
+            if WidgetGallery.asked { WidgetGallery() } else { screen }
+            #else
+            screen
+            #endif
         }
         .onAppear {
             calls.openChannel = { open = $0 }
             push.openChannel = { open = $0 }
         }
+        // The widgets show the member's own day: they change with the sign-in.
+        .onChange(of: portal.auth.signedIn) { Lab.reload() }
         // winlab://chat/<channel id>, from the portal's banner in Safari: that conversation, or the list.
+        // winlab://today, from a widget.
         .onOpenURL { url in
-            guard url.scheme == "winlab", url.host() == "chat" else { return }
+            guard url.scheme == "winlab" else { return }
+            if url.host() == "today" { go = .today }
+            guard url.host() == "chat" else { return }
+            go = .chat
             let id = url.pathComponents.dropFirst().first
             if let id, UUID(uuidString: id) != nil { open = id }
         }

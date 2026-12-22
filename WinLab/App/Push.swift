@@ -137,7 +137,12 @@ extension Push: @MainActor UNUserNotificationCenterDelegate {
 }
 
 enum UNUserNotificationCenterBadge {
+    private static var last: Int?
+
     static func set(_ count: Int) {
+        // The widgets show the same number.
+        if count != last { Lab.reload() }
+        last = count
         UNUserNotificationCenter.current().setBadgeCount(count)
     }
 }

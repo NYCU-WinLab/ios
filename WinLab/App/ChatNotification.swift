@@ -57,6 +57,7 @@ enum ChatNotification {
         if let seq = message.seq { input["seq"] = seq }
         try await portal.send("mark_channel_read", input)
         await clear(message.channel)
+        Lab.reload()
     }
 
     /// The conversation's notifications leave the list once it is read.
