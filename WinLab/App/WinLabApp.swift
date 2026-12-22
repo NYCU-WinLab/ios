@@ -35,6 +35,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         portal.auth.onEnded = { [push] in Task { @MainActor in push.signInEnded() } }
         UNUserNotificationCenter.current().delegate = push
         ChatNotification.register()
+        #if DEBUG
+        // UI tests hold the share sheet's reading with `-shareHold 1`: kept for the extension.
+        _ = DebugLaunch.value("shareHold")
+        #endif
         return true
     }
 
