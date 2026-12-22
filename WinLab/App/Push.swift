@@ -106,7 +106,7 @@ extension Push: @MainActor UNUserNotificationCenterDelegate {
         completionHandler([.banner, .sound, .list])
     }
 
-    /// A tap opens the channel the notification is about. 回覆 sends the typed line and 標為已讀 marks it read, both
+    /// A tap opens the channel the notification is about. Reply sends the typed line and Mark as read marks it read, both
     /// in the background; the system gets its completion only when the portal has answered.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void)

@@ -1,7 +1,7 @@
 import XCTest
 
-/// The actions of a chat notification, from the banner with the app in the background: 回覆 sends the typed line to
-/// that conversation as the member, and 標為已讀 marks it read up to the message. The mock portal keeps both
+/// The actions of a chat notification, from the banner with the app in the background: Reply sends the typed line to
+/// that conversation as the member, and Mark as read marks it read up to the message. The mock portal keeps both
 /// (GET /test/sent, GET /test/read).
 @MainActor
 final class NotificationActionTests: XCTestCase {
@@ -18,7 +18,7 @@ final class NotificationActionTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
 
-        // 回覆: type a line in the notification and send it.
+        // Reply: type a line in the notification and send it.
         let sentBefore = try list("/test/sent").count
         try expand(push: "回覆這一則")
         let reply = springboard.buttons["回覆"]
@@ -36,7 +36,7 @@ final class NotificationActionTests: XCTestCase {
         XCTAssertEqual(sent?["body"] as? String, "reply test")
         XCTAssertEqual(sent?["channel_id"] as? String, channel)
 
-        // 標為已讀: the conversation is read up to the message.
+        // Mark as read: the conversation is read up to the message.
         let readBefore = try list("/test/read").count
         try expand(push: "讀這一則")
         let read = springboard.buttons["標為已讀"]

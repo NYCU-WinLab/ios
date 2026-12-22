@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// A chat notification's actions: 回覆 (a line of text sent as the member) and 標為已讀. The portal marks its chat
+/// A chat notification's actions: Reply (a line of text sent as the member) and Mark as read. The portal marks its chat
 /// pushes with this category and says which message each is about (`chat`: channel_id, seq, thread_root_id); an older
 /// push without `chat` still gives the channel in its url.
 enum ChatNotification {
@@ -67,7 +67,7 @@ enum ChatNotification {
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
-    /// A reply that did not go: says so, keeps the words in the notification, and offers 回覆 again. The text is
+    /// A reply that did not go: says so, keeps the words in the notification, and offers Reply again. The text is
     /// never logged.
     static func failed(_ text: String, original: UNNotificationContent, reason: String) {
         let content = UNMutableNotificationContent()
