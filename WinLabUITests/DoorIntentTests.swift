@@ -46,6 +46,7 @@ final class DoorIntentTests: XCTestCase {
         XCTAssertEqual(doorOpenings(), before + 1, "the door opens once")
         // The answer stays over every app until it is put away.
         XCTAssertTrue(tap("Done", in: springboard), "the answer can be put away")
+        XCTAssertTrue(springboard.buttons["Done"].waitForNonExistence(timeout: 10), "the answer goes away")
     }
 
     func testControlOpensOnce() throws {
