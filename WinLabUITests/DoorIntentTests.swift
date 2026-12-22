@@ -1,61 +1,108 @@
 import XCTest
 
-/// 開實驗室的門 outside the app: the App Shortcut from Spotlight asks first, then opens the door once and says so.
+/// Opening the door outside the app: the action in Shortcuts asks first, then opens the door once and says so; the
+/// Control Center button opens it with the tap alone and tells the result in a notification.
 /// The mock's door only counts (GET /test/state): no test opens a real door.
 @MainActor
 final class DoorIntentTests: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    private let spotlight = XCUIApplication(bundleIdentifier: "com.apple.Spotlight")
+    private let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
     private let portal = ProcessInfo.processInfo.environment["MOCK_PORTAL"] ?? "http://127.0.0.1:8765"
 
     func testShortcutAsksThenOpensOnce() throws {
+        signIn()
+        let before = doorOpenings()
+        shortcuts.launch()
+        for name in ["Continue", "Not Now"] where shortcuts.buttons[name].waitForExistence(timeout: 5) {
+            shortcuts.buttons[name].tap()
+        }
+        step("90-shortcuts", shortcuts)
+        guard tap("WinLab", in: shortcuts) else { return XCTFail("WinLab is in Shortcuts") }
+        step("91-shortcuts-app", shortcuts)
+        guard tap("開實驗室的門", in: shortcuts) else { return XCTFail("the action is in Shortcuts") }
+
+        // It asks first: nothing has opened yet.
+        guard let host = self.host(showing: "要開實驗室的門嗎", among: [shortcuts, springboard]) else {
+            step("92-ask", springboard)
+            return XCTFail("it asks first")
+        }
+        step("92-ask", host)
+        XCTAssertEqual(doorOpenings(), before, "nothing opens before the member says yes")
+        guard ["Go", "Continue", "Open", "OK"].contains(where: { tap($0, in: host, timeout: 1) }) else {
+            return XCTFail("the prompt has a yes")
+        }
+
+        // Opened once, and it says so.
+        XCTAssertNotNil(self.host(showing: "門開了", among: [shortcuts, springboard]), "the result shows")
+        step("93-opened", springboard)
+        XCTAssertEqual(doorOpenings(), before + 1, "the door opens once")
+    }
+
+    func testControlOpensOnce() throws {
+        signIn()
+        let before = doorOpenings()
+        XCUIDevice.shared.press(.home)
+        // Control Center: down from the top right corner.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.01))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.6)))
+        sleep(2)
+        step("94-control-center", springboard)
+        // An empty spot held down starts editing.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).press(forDuration: 1.5)
+        sleep(1)
+        step("95-control-edit", springboard)
+        guard tap("Add a Control", in: springboard) else { return XCTFail("controls can be added") }
+        sleep(2)
+        step("96-control-gallery", springboard)
+        let search = springboard.searchFields.firstMatch
+        if search.waitForExistence(timeout: 5) {
+            search.tap()
+            search.typeText("WinLab")
+            sleep(2)
+        }
+        step("97-control-search", springboard)
+        guard tap("開實驗室的門", in: springboard) || tap("開門", in: springboard) else {
+            return XCTFail("the control is in the gallery")
+        }
+        sleep(2)
+        step("98-control-added", springboard)
+        // Leave editing, then the member's tap.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).tap()
+        sleep(1)
+        XCTAssertEqual(doorOpenings(), before, "adding the control opens nothing")
+        guard tap("開門", in: springboard) || tap("開實驗室的門", in: springboard) else {
+            return XCTFail("the control is in Control Center")
+        }
+        XCTAssertNotNil(host(showing: "門開了", among: [springboard]), "a notification tells the result")
+        step("99-control-opened", springboard)
+        XCTAssertEqual(doorOpenings(), before + 1, "one tap opens the door once")
+    }
+
+    /// The app once, signed in to the mock portal: a debug build keeps both for its extensions.
+    private func signIn() {
         app.launchArguments = ["-portal", portal, "-debugAccessToken", "mock"]
         app.launch()
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(app.staticTexts["實驗討論"].waitForExistence(timeout: 10))
-        XCUIDevice.shared.press(.home)
-        let before = doorOpenings()
-
-        // Spotlight: pull down on the Home Screen, search the shortcut's name.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
-        // Spotlight is an app of its own, over the Home Screen.
-        let search = spotlight.textFields["SpotlightSearchField"].exists
-            ? spotlight.textFields["SpotlightSearchField"] : spotlight.descendants(matching: .any)
-            .matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.searchField.rawValue,
-                                                                XCUIElement.ElementType.textField.rawValue])).firstMatch
-        guard search.waitForExistence(timeout: 10) else { return dump("90-spotlight") }
-        search.typeText("開實驗室的門")
-        let result = spotlight.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@ AND NOT elementType IN %@", "開實驗室的門",
-                                  [XCUIElement.ElementType.searchField.rawValue,
-                                   XCUIElement.ElementType.textField.rawValue])).firstMatch
-        guard result.waitForExistence(timeout: 20) else { return dump("91-spotlight-result") }
-        shot("91-spotlight-result")
-        result.tap()
-
-        // It asks first: nothing has opened yet.
-        guard let host = self.host(of: "要開實驗室的門嗎") else { return dump("92-ask") }
-        shot("92-ask")
-        XCTAssertEqual(doorOpenings(), before, "nothing opens before the member says yes")
-        guard let yes = ["Go", "前往", "Continue", "繼續", "Open", "Done"].lazy
-            .map({ host.buttons[$0] }).first(where: { $0.exists })
-        else { return dump("92-ask-buttons") }
-        yes.tap()
-
-        // Opened once, and it says so.
-        if self.host(of: "門開了") == nil { dump("93-opened") }
-        shot("93-opened")
-        XCTAssertEqual(doorOpenings(), before + 1, "the door opens once")
     }
 
-    /// The app that shows the words: Spotlight or SpringBoard, whichever presents the shortcut's prompt.
-    private func host(of words: String) -> XCUIApplication? {
+    /// Taps the first thing whose label has these words, where it is.
+    private func tap(_ words: String, in host: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let found = host.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ AND elementType != %d", words,
+                                  XCUIElement.ElementType.application.rawValue)).firstMatch
+        guard found.waitForExistence(timeout: timeout) else { return false }
+        found.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        return true
+    }
+
+    /// The app that shows the words, whichever presents the prompt.
+    private func host(showing words: String, among apps: [XCUIApplication]) -> XCUIApplication? {
         let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
-            for app in [spotlight, springboard] where app.descendants(matching: .any)
+            for app in apps where app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists { return app }
             usleep(500_000)
         }
@@ -78,19 +125,15 @@ final class DoorIntentTests: XCTestCase {
         return out
     }
 
-    private func dump(_ name: String) {
-        shot(name)
-        let tree = XCTAttachment(string: spotlight.debugDescription + "\n\n" + springboard.debugDescription)
+    /// A screenshot, and the elements behind it for when a system screen changes.
+    private func step(_ name: String, _ host: XCUIApplication) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+        let tree = XCTAttachment(string: host.debugDescription)
         tree.name = name + "-tree"
         tree.lifetime = .keepAlways
         add(tree)
-        XCTFail("\(name) did not show")
-    }
-
-    private func shot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }
