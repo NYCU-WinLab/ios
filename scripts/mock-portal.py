@@ -370,6 +370,8 @@ def messages_of(cid):
 # What the share sheet sent, for ShareTests to read at GET /test/sent.
 UPLOADS = {}
 SENT = []
+# What notification actions marked read, for NotificationTests at GET /test/read.
+READS = []
 # A debug share sheet started with `-shareHold 1` waits to read what was shared while this is set (issue 30).
 HOLD = {"hold": False}
 
@@ -386,6 +388,7 @@ def run(name, body):
     if name == "whoami":
         return {"id": ME["id"], "name": ME["display_name"], **ME_ACCOUNT}
     if name == "mark_channel_read":
+        READS.append({"channel_id": body["channel_id"], "seq": body.get("seq")})
         c = next(c for c in CHANNELS if c["id"] == body["channel_id"])
         c["last_read_seq"] = max(c["last_read_seq"], body.get("seq", 0))
         c["unread"] = max(0, c["last_seq"] - c["last_read_seq"])
@@ -426,8 +429,16 @@ def run(name, body):
 
 
 def push(body):
-    payload = {"aps": {"alert": {"title": "WinLab", "body": body["body"]}, "sound": "default"},
-               "url": f"/chat/{body['channel']}"}
+    # As the portal sends a chat push to the app (portal#816): the reply and read actions, and the message's ids.
+    seq = len(messages_of(body["channel"])) + 1
+    channel = next(c for c in CHANNELS if c["id"] == body["channel"])
+    author = PEOPLE[0]
+    payload = {"aps": {"alert": {"title": "WinLab", "body": body["body"]}, "sound": "default",
+                       "category": "chat-message", "thread-id": f"chat:{body['channel']}", "mutable-content": 1},
+               "url": f"/chat/{body['channel']}",
+               "chat": {"channel_id": body["channel"], "seq": seq, "thread_root_id": None,
+                        "channel_kind": channel["kind"], "channel_name": None if channel["kind"] == "dm" else channel["name"],
+                        "author": {k: author[k] for k in ("id", "kind", "display_name", "avatar")}}}
     sent = subprocess.run(["xcrun", "simctl", "push", os.environ["SIM"], "tw.winlab.app", "-"],
                           input=json.dumps(payload).encode(), capture_output=True)
     return {"ok": sent.returncode == 0, "error": sent.stderr.decode()}
@@ -477,8 +488,8 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        if self.path == "/test/sent":
-            data = json.dumps(SENT, ensure_ascii=False).encode()
+        if self.path in ("/test/sent", "/test/read"):
+            data = json.dumps(SENT if self.path == "/test/sent" else READS, ensure_ascii=False).encode()
             self.send_response(200)
             self.send_header("content-type", "application/json")
             self.send_header("content-length", str(len(data)))

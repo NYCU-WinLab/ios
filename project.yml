@@ -30,10 +30,13 @@ targets:
       - package: WinLabUI
       - package: LiveKit
       - target: Share
+      - target: NotificationService
     entitlements:
       path: WinLab/WinLab.entitlements
       properties:
         aps-environment: development
+        # Chat notifications show the sender's picture and name (INSendMessageIntent).
+        com.apple.developer.usernotifications.communication: true
         # Shared with the extensions: the sign-in, in the app's own keychain group, so the refresh token stays where
         # builds without extensions kept it.
         keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
@@ -50,6 +53,7 @@ targets:
           UIImageName: LaunchMark
           UIColorName: LaunchBackground
         UIBackgroundModes: [voip, remote-notification, audio]
+        NSUserActivityTypes: [INSendMessageIntent]
         NSCameraUsageDescription: 通話時讓對方看到你
         NSMicrophoneUsageDescription: 通話時讓對方聽到你
         NSPhotoLibraryUsageDescription: 傳照片到聊天室
@@ -105,6 +109,33 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.share
+        TARGETED_DEVICE_FAMILY: "1"
+  # Chat pushes as communication notifications: the sender's picture and name (issue 25).
+  NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - NotificationService
+      - WinLab/Portal
+      - WinLab/App/DebugLaunch.swift
+    entitlements:
+      path: NotificationService/NotificationService.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: WinLab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.notification-service
         TARGETED_DEVICE_FAMILY: "1"
   WinLabUITests:
     type: bundle.ui-testing

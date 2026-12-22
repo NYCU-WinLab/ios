@@ -6,3 +6,5 @@ WinLab/Info.plist
 WinLab/WinLab.entitlements
 Share/Info.plist
 Share/Share.entitlements
+NotificationService/Info.plist
+NotificationService/NotificationService.entitlements
