@@ -28,7 +28,9 @@ status=0
 for appearance in ${APPEARANCES:-light dark}; do
   out=build/shots/$appearance
   rm -rf "$out" "build/$appearance.xcresult" && mkdir -p "$out"
-  xcrun simctl ui "$SIM" appearance "$appearance"
+  # A change of appearance, even back to the same one: on a fresh simulator that never changed it, Control Center's
+  # gallery stays empty, the system's own controls included (3 of 3 light runs, 0 of 3 dark).
+  for look in dark light "$appearance"; do xcrun simctl ui "$SIM" appearance $look; sleep 1; done
   xcrun simctl uninstall "$SIM" tw.winlab.app 2>/dev/null || true
   xcrun simctl io "$SIM" recordVideo --force "$out/run.mov" &
   video=$!

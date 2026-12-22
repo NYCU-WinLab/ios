@@ -10,6 +10,14 @@ final class DoorIntentTests: XCTestCase {
     private let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
     private let portal = ProcessInfo.processInfo.environment["MOCK_PORTAL"] ?? "http://127.0.0.1:8765"
 
+    /// A prompt left open, or Control Center, would cover the next test's app.
+    override func tearDown() {
+        for name in ["取消", "Done"] where springboard.buttons[name].exists { springboard.buttons[name].tap() }
+        shortcuts.terminate()
+        XCUIDevice.shared.press(.home)
+        super.tearDown()
+    }
+
     func testShortcutAsksThenOpensOnce() throws {
         signIn()
         let before = doorOpenings()
@@ -36,6 +44,8 @@ final class DoorIntentTests: XCTestCase {
         sleep(1)
         step("93-opened", springboard)
         XCTAssertEqual(doorOpenings(), before + 1, "the door opens once")
+        // The answer stays over every app until it is put away.
+        XCTAssertTrue(tap("Done", in: springboard), "the answer can be put away")
     }
 
     func testControlOpensOnce() throws {
