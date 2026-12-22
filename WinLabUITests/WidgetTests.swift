@@ -8,16 +8,14 @@ final class WidgetTests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private let portal = ProcessInfo.processInfo.environment["MOCK_PORTAL"] ?? "http://127.0.0.1:8765"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
         continueAfterFailure = false
         _ = post("/test/reset")
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         _ = post("/test/reset")
         XCUIDevice.shared.press(.home)
-        super.tearDown()
     }
 
     func testEverySize() {
