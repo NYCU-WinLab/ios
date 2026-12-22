@@ -23,7 +23,10 @@ struct OpenDoorIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await requestConfirmation(actionName: .go, dialog: "要開實驗室的門嗎？")
+        try await requestConfirmation(
+            actionName: .custom(acceptLabel: "開門", acceptAlternatives: [], denyLabel: "取消", denyAlternatives: [],
+                                destructive: false),
+            dialog: "要開實驗室的門嗎？")
         try await OpenDoor.send()
         return .result(dialog: "門開了，幾秒後會再鎖上。")
     }

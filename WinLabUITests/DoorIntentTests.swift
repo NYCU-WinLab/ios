@@ -29,12 +29,11 @@ final class DoorIntentTests: XCTestCase {
         }
         step("92-ask", host)
         XCTAssertEqual(doorOpenings(), before, "nothing opens before the member says yes")
-        guard ["Go", "Continue", "Open", "OK"].contains(where: { tap($0, in: host, timeout: 1) }) else {
-            return XCTFail("the prompt has a yes")
-        }
+        guard tap("開門", in: host) else { return XCTFail("the prompt has a yes") }
 
         // Opened once, and it says so.
         XCTAssertNotNil(self.host(showing: "門開了", among: [shortcuts, springboard]), "the result shows")
+        sleep(1)
         step("93-opened", springboard)
         XCTAssertEqual(doorOpenings(), before + 1, "the door opens once")
     }
@@ -43,24 +42,22 @@ final class DoorIntentTests: XCTestCase {
         signIn()
         let before = doorOpenings()
         XCUIDevice.shared.press(.home)
-        openControlCenter()
-        step("94-control-center", springboard)
-        // An empty spot held down starts editing.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).press(forDuration: 1.5)
-        sleep(1)
-        step("95-control-edit", springboard)
-        guard tap("Add a Control", in: springboard) else { return XCTFail("controls can be added") }
-        sleep(2)
-        step("96-control-gallery", springboard)
-        // The gallery lists a control some seconds after its app was installed: search again until it does.
-        let search = springboard.searchFields.firstMatch
-        guard search.waitForExistence(timeout: 10) else { return XCTFail("the gallery can be searched") }
+        // The gallery is sometimes empty when it opens soon after an install, and stays so: close it and open it again.
         let control = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "開實驗室的門")).firstMatch
-        for _ in 0..<8 where !control.exists {
-            if springboard.buttons["Clear text"].exists { springboard.buttons["Clear text"].tap() } else { search.tap() }
+        for _ in 0..<5 where !control.exists {
+            closeControlCenter()
+            openControlCenter()
+            step("94-control-center", springboard)
+            // An empty spot held down starts editing.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).press(forDuration: 1.5)
+            guard tap("Add a Control", in: springboard) else { continue }
+            let search = springboard.searchFields.firstMatch
+            guard search.waitForExistence(timeout: 10) else { continue }
+            sleep(3)
+            search.tap()
             search.typeText("WinLab")
-            _ = control.waitForExistence(timeout: 8)
+            _ = control.waitForExistence(timeout: 10)
         }
         step("97-control-search", springboard)
         guard tap("開實驗室的門", in: springboard) else { return XCTFail("the control is in the gallery") }
@@ -69,16 +66,22 @@ final class DoorIntentTests: XCTestCase {
         XCTAssertEqual(doorOpenings(), before, "adding the control opens nothing")
 
         // Closed and opened again, as a member would; then one tap.
-        XCUIDevice.shared.press(.home)
-        sleep(1)
-        XCUIDevice.shared.press(.home)
-        sleep(1)
+        closeControlCenter()
         openControlCenter()
         step("98-control-ready", springboard)
         guard tap("開實驗室的門", in: springboard) else { return XCTFail("the control is in Control Center") }
         XCTAssertNotNil(host(showing: "門開了", among: [springboard]), "a notification tells the result")
+        sleep(1)
         step("99-control-opened", springboard)
         XCTAssertEqual(doorOpenings(), before + 1, "one tap opens the door once")
+    }
+
+    /// Out of the gallery and of editing, back to the Home Screen.
+    private func closeControlCenter() {
+        for _ in 0..<3 {
+            XCUIDevice.shared.press(.home)
+            sleep(1)
+        }
     }
 
     /// Down from the top right corner.
