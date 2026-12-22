@@ -52,6 +52,11 @@ nonisolated struct BentoOrder: Decodable {
         let options: [Option]
         let price: Double
     }
+    /// Someone who ordered.
+    struct Eater: Decodable {
+        let userId: String
+        let name: String
+    }
     struct ToRate: Decodable, Identifiable {
         let menuItemId: String
         let name: String
@@ -63,6 +68,7 @@ nonisolated struct BentoOrder: Decodable {
     let menu: [Dish]
     let optionGroups: [Group]
     let lines: [Line]
+    let people: [Eater]
     let toRate: [ToRate]
 
     var open: Bool { order.status == "open" }
@@ -71,8 +77,14 @@ nonisolated struct BentoOrder: Decodable {
 /// list_meetings: bookings through the portal, the weekly lab meeting among them.
 nonisolated struct MeetingList: Decodable {
     struct Booking: Decodable, Identifiable {
+        /// The meet.winlab.tw room.
+        struct Online: Decodable {
+            let status: String
+            let joinUrl: String?
+        }
         struct Attendee: Decodable {
-            let username: String?
+            let name: String
+            let email: String
         }
         let id: String
         let title: String
@@ -85,12 +97,47 @@ nonisolated struct MeetingList: Decodable {
         let attendees: [Attendee]
         let labMeetingId: String?
         let requestedBy: String
+        /// Whose it is: a project group's name, or the username of the member who booked it.
+        let meetingPrefix: String?
+        let groupName: String?
+        let agenda: String?
+        let externalUrl: String?
+        let meeting: Online?
 
         /// "14:00" from "14:00" or "14:00:00".
         var start: String { String(startTime.prefix(5)) }
         var end: String { String(endTime.prefix(5)) }
+        /// Where to join: the outside meeting when there is one, else the meet room once it is made.
+        var link: URL? {
+            let address = externalUrl ?? (meeting?.status == "success" ? meeting?.joinUrl : nil)
+            return address.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+        }
     }
     let bookings: [Booking]
+}
+
+/// list_project_groups: what each group is called.
+nonisolated struct ProjectGroupList: Decodable {
+    struct Group: Decodable {
+        let name: String
+        let label: String
+    }
+    let groups: [Group]
+}
+
+/// get_next_lab_meeting: who presents and who asks. The lab meeting's booking invites one address for the whole lab.
+nonisolated struct NextLabMeeting: Decodable {
+    struct Someone: Decodable {
+        let id: String
+        let name: String
+    }
+    struct Meeting: Decodable {
+        let date: String
+        let location: String
+        let presenter: Someone?
+        let questioners: [Someone]
+    }
+    let meeting: Meeting?
 }
 
 nonisolated struct DoorStatus: Decodable {

@@ -6,6 +6,7 @@ import WinLabUI
 /// corner, and the three controls.
 struct CallScreen: View {
     @Environment(Calls.self) private var calls
+    @Environment(Portal.self) private var portal
     let live: Calls.Live
 
     var body: some View {
@@ -58,14 +59,31 @@ struct CallScreen: View {
         if let video = remote.compactMap(\.firstCameraVideoTrack).first {
             SwiftUIVideoView(video, layoutMode: .fill).ignoresSafeArea()
         } else {
-            VStack(spacing: Space.medium) {
-                ForEach(remote, id: \.sid) { person in
-                    Text(person.name ?? "")
-                        .font(.title3)
-                        .foregroundStyle(.white)
+            // One person large in the middle; several as rows.
+            let alone = remote.count == 1
+            VStack(alignment: alone ? .center : .leading, spacing: Space.medium) {
+                ForEach(remote, id: \.sid) { participant in
+                    let person = person(participant)
+                    let row = alone ? AnyLayout(VStackLayout(spacing: Space.medium))
+                        : AnyLayout(HStackLayout(spacing: Space.medium))
+                    row {
+                        PersonAvatar(person: person, size: alone ? Metrics.callAvatar : Control.field)
+                        Text(person.display_name).font(.title3)
+                    }
                 }
             }
+            // The screen is black in light mode too.
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+            .task { if portal.members.isEmpty { await portal.loadMembers() } }
         }
+    }
+
+    /// Who a participant is: the portal names them "<member id>.<device>" in the room.
+    private func person(_ participant: RemoteParticipant) -> Person {
+        let id = participant.identity?.stringValue.split(separator: ".").first.map(String.init)
+        return portal.members.first { $0.id == id }?.person
+            ?? Person(id: nil, kind: nil, display_name: participant.name ?? "", note: nil, avatar: nil)
     }
 
     private var status: some View {

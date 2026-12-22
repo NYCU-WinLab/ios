@@ -22,6 +22,11 @@ enum Metrics {
     /// Your own camera in the corner of a call.
     static let selfViewWidth: CGFloat = 110
     static let selfViewHeight: CGFloat = 160
+    /// Someone's picture in a call without their camera on.
+    static let callAvatar: CGFloat = 96
+    /// How far the pictures of a stack overlap, and the gap cut around each.
+    static let stackOverlap: CGFloat = 8
+    static let stackGap: CGFloat = 2
     /// The member's picture at the top of the Me tab.
     static let profileAvatar: CGFloat = 56
     /// Between a tab's large title and its first section, the same on every tab. Moves to WinLabUI's tokens

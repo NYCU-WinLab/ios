@@ -520,6 +520,7 @@ struct CallRow: View {
                     Text(author?.display_name ?? "").font(.caption).foregroundStyle(.secondary)
                 }
                 if call.live {
+                    AvatarStack(people: call.in_call ?? [])
                     Button("加入", action: join)
                         .buttonStyle(.glassProminent)
                         .tint(.green)
