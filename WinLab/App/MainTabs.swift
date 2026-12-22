@@ -16,7 +16,7 @@ struct MainTabs: View {
         TabView(selection: $place) {
             Tab(value: .chat) {
                 ChannelsScreen(model: chats, open: $open)
-            } label: { icon("聊天", "bubble.left.and.bubble.right", .chat) }
+            } label: { icon("聊天", "bubble.left", .chat) }
             .badge(chats.unread)
             Tab(value: .today) {
                 TodayScreen()
