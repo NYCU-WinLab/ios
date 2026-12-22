@@ -96,6 +96,19 @@ struct Poll: Decodable, Hashable {
     let closed: Bool
     let voters: Int
     let options: [Option]
+
+    /// The poll with these as the member's whole choice: only their own vote moves.
+    func choosing(_ ids: [String]) -> Poll {
+        let had = options.contains(where: \.mine)
+        return Poll(multiple: multiple, closes_at: closes_at, closed: closed,
+                    voters: voters + (ids.isEmpty ? 0 : 1) - (had ? 1 : 0),
+                    options: options.map { option in
+                        let mine = ids.contains(option.id)
+                        return Option(id: option.id, text: option.text,
+                                      count: option.count + (mine ? 1 : 0) - (option.mine ? 1 : 0), mine: mine,
+                                      people: option.people)
+                    })
+    }
 }
 
 /// A task in its message: whoever sent it or is assigned changes it on the website.
@@ -137,7 +150,7 @@ struct Message: Decodable, Identifiable, Hashable {
     let attachments: [Attachment]
     let call: CallCard?
     let reactions: [Reaction]
-    let poll: Poll?
+    var poll: Poll?
     let task: MessageTask?
     let announcement: Notice?
     let replies: Replies?

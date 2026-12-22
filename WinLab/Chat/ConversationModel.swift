@@ -22,6 +22,11 @@ final class ConversationModel {
     @ObservationIgnored var fromEnd: CGFloat = 0
     @ObservationIgnored private var loadingOlder = false
     private var lastRead = 0
+    /// The member's choices on their way to the portal, by message: every page read meanwhile shows them.
+    @ObservationIgnored private var votes: [String: [String]] = [:]
+    /// Pages are asked for in order, and an answer older than the one shown is dropped.
+    @ObservationIgnored private var asked = 0
+    @ObservationIgnored private var shown = 0
 
     /// A message on its way: shown under the timeline until the portal returns it, or with a retry when it failed.
     struct Pending: Identifiable {
@@ -36,11 +41,15 @@ final class ConversationModel {
 
     /// The newest page, read again whole: also catches edits, deletions and reactions on what is on screen.
     func reload(_ portal: Portal) async {
+        asked += 1
+        let turn = asked
         do {
             let limit = max(50, min(messages.count, 200))
             let page = try await portal.run(
                 "list_messages", ["channel_id": channel.id, "limit": limit],
                 as: MessagePage.self)
+            guard turn > shown else { return }
+            shown = turn
             // A full page that starts after the kept messages end leaves a gap: forget the kept ones and start
             // again from this page, with older messages still to load.
             if let kept = messages.last?.seq, let first = page.messages.first?.seq,
@@ -50,7 +59,7 @@ final class ConversationModel {
                 readingAt = nil
             }
             let older = messages.filter { $0.seq < (page.messages.first?.seq ?? 0) }
-            let merged = older + page.messages
+            let merged = (older + page.messages).map(voted)
             // The first page appears as it is, with no animation: the timeline opens on it.
             if loaded {
                 withAnimation(.snappy) { messages = merged }
@@ -62,9 +71,17 @@ final class ConversationModel {
             loaded = true
             await markRead(portal)
         } catch {
+            guard turn > shown else { return }
             failed = error.localizedDescription
             loaded = true
         }
+    }
+
+    private func voted(_ message: Message) -> Message {
+        guard let choice = votes[message.id], let poll = message.poll else { return message }
+        var message = message
+        message.poll = poll.choosing(choice)
+        return message
     }
 
     /// Reads the page before the first message, once at a time; returns the message that was first, for the
@@ -128,15 +145,39 @@ final class ConversationModel {
         }
     }
 
-    /// Puts the emoji on the message, or takes the member's own back.
-    /// Sets the member's whole choice in a poll, then reads the page again for the new counts.
+    /// Sets the member's whole choice in a poll. It shows at once; the portal then hears it, one request at a time
+    /// with the newest choice last, and the page is read again for everyone's counts. A choice the portal refuses goes
+    /// back to what it was.
     func vote(_ portal: Portal, _ message: Message, _ options: [String]) async {
+        let sending = votes[message.id] != nil
+        votes[message.id] = options
+        withAnimation(.snappy) { messages = messages.map(voted) }
+        guard !sending else { return }
+        var kept = message.poll
         do {
-            try await portal.send("vote_poll", ["message_id": message.id, "option_ids": options])
-            await reload(portal)
-        } catch { failed = error.localizedDescription }
+            var sent: [String]?
+            while let choice = votes[message.id], choice != sent {
+                try await portal.send("vote_poll", ["message_id": message.id, "option_ids": choice])
+                sent = choice
+                kept = message.poll?.choosing(choice)
+                if votes[message.id] == choice { await reload(portal) }
+            }
+            votes[message.id] = nil
+        } catch {
+            votes[message.id] = nil
+            withAnimation(.snappy) {
+                messages = messages.map { shown in
+                    guard shown.id == message.id else { return shown }
+                    var back = shown
+                    back.poll = kept
+                    return back
+                }
+            }
+            failed = error.localizedDescription
+        }
     }
 
+    /// Puts the emoji on the message, or takes the member's own back.
     func react(_ portal: Portal, _ message: Message, _ emoji: String) async {
         let mine = message.reactions.contains { $0.emoji == emoji && $0.mine }
         try? await portal.send(mine ? "remove_message_reaction" : "add_message_reaction",
