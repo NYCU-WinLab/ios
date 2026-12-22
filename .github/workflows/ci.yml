@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      test_args:
+        description: xcodebuild flags for the UI tests, such as -only-testing:WinLabUITests/DoorIntentTests
+        default: ""
 
 jobs:
   build:
@@ -22,22 +26,38 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build -quiet
 
+  # Light and dark share nothing: one Mac each, at the same time.
   ui-tests:
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        appearance: [light, dark]
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           brew install xcodegen
-      - name: UI tests against the mock portal, light and dark
+      - name: UI tests against the mock portal
+        env:
+          APPEARANCES: ${{ matrix.appearance }}
+          TEST_ARGS: ${{ inputs.test_args }}
         run: scripts/ui-test.sh
-      - name: Screenshots and recordings
+      - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shots
-          path: build/shots
+          name: shots-${{ matrix.appearance }}
+          path: |
+            build/shots
+            !build/shots/**/*.mov
+      - name: Recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recording-${{ matrix.appearance }}
+          path: build/shots/**/*.mov
 
   pr-title:
     if: github.event_name == 'pull_request'

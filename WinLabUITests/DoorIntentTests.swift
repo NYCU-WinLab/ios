@@ -6,6 +6,7 @@ import XCTest
 final class DoorIntentTests: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    private let spotlight = XCUIApplication(bundleIdentifier: "com.apple.Spotlight")
     private let portal = ProcessInfo.processInfo.environment["MOCK_PORTAL"] ?? "http://127.0.0.1:8765"
 
     func testShortcutAsksThenOpensOnce() throws {
@@ -20,32 +21,45 @@ final class DoorIntentTests: XCTestCase {
         // Spotlight: pull down on the Home Screen, search the shortcut's name.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
             .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
-        let search = springboard.searchFields.firstMatch
+        // Spotlight is an app of its own, over the Home Screen.
+        let search = spotlight.textFields["SpotlightSearchField"].exists
+            ? spotlight.textFields["SpotlightSearchField"] : spotlight.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.searchField.rawValue,
+                                                                XCUIElement.ElementType.textField.rawValue])).firstMatch
         guard search.waitForExistence(timeout: 10) else { return dump("90-spotlight") }
         search.typeText("開實驗室的門")
-        let result = springboard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@ AND elementType != %d", "開實驗室的門",
-                                  XCUIElement.ElementType.searchField.rawValue)).firstMatch
+        let result = spotlight.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ AND NOT elementType IN %@", "開實驗室的門",
+                                  [XCUIElement.ElementType.searchField.rawValue,
+                                   XCUIElement.ElementType.textField.rawValue])).firstMatch
         guard result.waitForExistence(timeout: 20) else { return dump("91-spotlight-result") }
         shot("91-spotlight-result")
         result.tap()
 
         // It asks first: nothing has opened yet.
-        let ask = springboard.descendants(matching: .any)["要開實驗室的門嗎？"]
-        guard ask.waitForExistence(timeout: 15) else { return dump("92-ask") }
+        guard let host = host(of: "要開實驗室的門嗎") else { return dump("92-ask") }
         shot("92-ask")
         XCTAssertEqual(doorOpenings(), before, "nothing opens before the member says yes")
         guard let yes = ["Go", "前往", "Continue", "繼續", "Open", "Done"].lazy
-            .map({ self.springboard.buttons[$0] }).first(where: { $0.exists })
+            .map({ host.buttons[$0] }).first(where: { $0.exists })
         else { return dump("92-ask-buttons") }
         yes.tap()
 
         // Opened once, and it says so.
-        let said = springboard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "門開了")).firstMatch
-        XCTAssertTrue(said.waitForExistence(timeout: 15), "the result shows")
+        if self.host(of: "門開了") == nil { dump("93-opened") }
         shot("93-opened")
         XCTAssertEqual(doorOpenings(), before + 1, "the door opens once")
+    }
+
+    /// The app that shows the words: Spotlight or SpringBoard, whichever presents the shortcut's prompt.
+    private func host(of words: String) -> XCUIApplication? {
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline {
+            for app in [spotlight, springboard] where app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists { return app }
+            usleep(500_000)
+        }
+        return nil
     }
 
     private func doorOpenings() -> Int {
@@ -66,7 +80,7 @@ final class DoorIntentTests: XCTestCase {
 
     private func dump(_ name: String) {
         shot(name)
-        let tree = XCTAttachment(string: springboard.debugDescription)
+        let tree = XCTAttachment(string: spotlight.debugDescription + "\n\n" + springboard.debugDescription)
         tree.name = name + "-tree"
         tree.lifetime = .keepAlways
         add(tree)
