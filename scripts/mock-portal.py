@@ -224,6 +224,7 @@ def bento_order(_):
               "menuItemId": None, "name": dish, "options": [], "price": cost, "createdAt": iso(NOW)}
              for i, (who, dish, cost) in enumerate(OTHERS)] + STATE["lines"]
     return {"order": {"id": ORDER, "date": TODAY_DATE, "batch": None, "status": "open", "closedAt": None,
+                      "closesAt": TODAY_DATE + "T15:59:00.000Z",
                       "createdAt": iso(NOW), "restaurantId": "r1"},
             "restaurant": {"id": "r1", "name": "好味便當", "phone": "03-0000000", "mapUrl": None, "menuImage": None},
             "menu": [{"id": i, "category": c, "name": n, "price": p, "rating": r, "ratings": 3} for i, c, n, p, r in MENU],

@@ -7,6 +7,8 @@ nonisolated struct Lab: Codable, Equatable, Sendable {
     struct Bento: Codable, Equatable, Sendable {
         let restaurant: String?
         let open: Bool
+        /// When the admin means to send the order: only shown, an order past it still takes dishes.
+        var closesAt: Date?
         /// The dishes the member ordered.
         let mine: [String]
     }
@@ -25,9 +27,13 @@ nonisolated struct Lab: Codable, Equatable, Sendable {
     var bento: Bento?
     var meeting: Meeting?
 
-    /// The same answer on another day: that day's bento is not known to exist, and a past meeting is no longer next.
-    func on(_ day: String) -> Lab {
-        guard day != self.day else { return self }
+    /// The same answer at a later time: a closing time that has passed is not shown. On another day that day's bento is
+    /// not known to exist, and a past meeting is no longer next.
+    func at(_ date: Date) -> Lab {
+        var lab = self
+        if let closes = bento?.closesAt, closes <= date { lab.bento?.closesAt = nil }
+        let day = Taipei.day(date)
+        guard day != self.day else { return lab }
         return Lab(day: day, unread: unread, bento: nil, meeting: meeting.flatMap { $0.date >= day ? $0 : nil })
     }
 
@@ -40,6 +46,13 @@ nonisolated struct Lab: Codable, Equatable, Sendable {
 
     /// Asks iOS to read the widgets again; costs nothing from their daily budget while the app is in front.
     static func reload() { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+
+    /// Gives the portal this phone's widget push token (portal#827), or takes it back with nil. The portal refuses one
+    /// before the phone itself is registered (add_app_device), so the app sends it again after that.
+    @MainActor static func register(_ token: Data?, portal: Portal) async {
+        let hex: Any = token.map { $0.map { String(format: "%02x", $0) }.joined() } ?? NSNull()
+        try? await portal.send("set_widget_token", ["token": hex])
+    }
 }
 
 nonisolated extension Lab {
@@ -48,7 +61,10 @@ nonisolated extension Lab {
     var bentoWords: String {
         guard let bento else { return "今天沒有便當" }
         if !bento.mine.isEmpty { return bento.mine.joined(separator: "、") }
-        return bento.open ? "點餐中" : "沒有點餐"
+        guard bento.open else { return "沒有點餐" }
+        guard let closes = bento.closesAt else { return "點餐中" }
+        let day = Taipei.day(closes)
+        return "點餐到 \(day == self.day ? "" : Taipei.short(day) + " ")\(Taipei.time(closes))"
     }
 
     /// 今天 15:30, or 12/28 週一 15:30.
@@ -71,6 +87,11 @@ nonisolated enum Taipei {
     static func day(_ date: Date) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    }
+
+    static func time(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour!, parts.minute!)
     }
 
     static func midnight(after date: Date) -> Date {

@@ -19,6 +19,7 @@ nonisolated struct BentoOrder: Decodable {
         let id: String
         let date: String
         let status: String
+        let closesAt: Date?
     }
     struct Restaurant: Decodable {
         let name: String?

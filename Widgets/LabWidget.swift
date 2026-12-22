@@ -9,6 +9,18 @@ struct LabWidget: Widget {
             .configurationDisplayName("實驗室")
             .description("未讀訊息、今天的便當和下一次會議。")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+            .pushHandler(LabPushHandler.self)
+    }
+}
+
+/// The portal pushes when something the widget shows has changed; iOS then asks LabProvider for a new timeline.
+nonisolated struct LabPushHandler: WidgetPushHandler {
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
+        let token = widgets.isEmpty ? nil : pushInfo.token
+        Task { @MainActor in
+            let portal = Portal(auth: Auth())
+            if portal.auth.signedIn { await Lab.register(token, portal: portal) }
+        }
     }
 }
 
@@ -28,8 +40,8 @@ nonisolated struct LabEntry: TimelineEntry {
     let state: LabState
 }
 
-/// Reads the portal every half hour, and whenever the app asks (Lab.reload). At midnight in Taipei the day turns
-/// without a read.
+/// Reads the portal every half hour, on the portal's push, and whenever the app asks (Lab.reload). The bento's closing
+/// time passes, and the day turns at midnight in Taipei, without a read.
 nonisolated struct LabProvider: TimelineProvider {
     func placeholder(in context: Context) -> LabEntry { LabEntry(date: .now, state: .ready(.sample)) }
 
@@ -44,7 +56,10 @@ nonisolated struct LabProvider: TimelineProvider {
             var entries = [LabEntry(date: .now, state: state)]
             if case .ready(let lab) = state {
                 let midnight = Taipei.midnight(after: .now)
-                entries.append(LabEntry(date: midnight, state: .ready(lab.on(Taipei.day(midnight)))))
+                let closes = lab.bento?.closesAt.flatMap { $0 < midnight ? $0 : nil }
+                for date in [closes, midnight].compactMap({ $0 }) {
+                    entries.append(LabEntry(date: date, state: .ready(lab.at(date))))
+                }
             }
             completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(30 * 60))))
         }
@@ -61,7 +76,7 @@ enum LabReader {
         guard portal.auth.signedIn else { return ended() }
         let today = Taipei.today
         let last = UserDefaults.standard.data(forKey: store)
-            .flatMap { try? JSONDecoder().decode(Lab.self, from: $0) }?.on(today)
+            .flatMap { try? JSONDecoder().decode(Lab.self, from: $0) }?.at(.now)
 
         async let unread = answer { try await portal.run("get_unread", as: Unread.self).count }
         async let bento = answer { try await Self.bento(portal, today) }
@@ -71,7 +86,7 @@ enum LabReader {
 
         guard let count = count ?? last?.unread else { return .failed }
         guard order != nil || last != nil, next != nil || last != nil else { return .failed }
-        let lab = Lab(day: today, unread: count, bento: order ?? last?.bento, meeting: next ?? last?.meeting)
+        let lab = Lab(day: today, unread: count, bento: order ?? last?.bento, meeting: next ?? last?.meeting).at(.now)
         UserDefaults.standard.set(try? JSONEncoder().encode(lab), forKey: store)
         return .ready(lab)
     }
@@ -92,7 +107,7 @@ enum LabReader {
         guard let pick = orders.first(where: { $0.status == "open" }) ?? orders.first else { return nil }
         let me = try await portal.run("whoami", as: Me.self)
         let order = try await portal.run("get_bento_order", ["orderId": pick.id], as: BentoOrder.self)
-        return Lab.Bento(restaurant: order.restaurant.name, open: order.open,
+        return Lab.Bento(restaurant: order.restaurant.name, open: order.open, closesAt: order.order.closesAt,
                          mine: order.lines.filter { $0.userId == me.id }.map(\.name))
     }
 

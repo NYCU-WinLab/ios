@@ -33,7 +33,7 @@ final class WidgetTests: XCTestCase {
         sleep(1)
         add()
         // Read from the portal, not the gallery's sample: nothing ordered yet.
-        XCTAssertTrue(words("點餐中", in: springboard).waitForExistence(timeout: 30), "today's open order")
+        XCTAssertTrue(words("點餐到 23:59", in: springboard).waitForExistence(timeout: 30), "today's open order")
         XCTAssertTrue(words("今天 15:30", in: springboard).exists, "the next lab meeting")
         XCTAssertTrue(words("則未讀", in: springboard).exists, "the unread count")
         step("64-widget-home", springboard)
@@ -43,7 +43,7 @@ final class WidgetTests: XCTestCase {
         _ = post("/api/actions/add_bento_order_item",
                  ["orderId": "70000000-0000-4000-8000-000000000001",
                   "items": [["menuItemId": "71000000-0000-4000-8000-000000000001"]]])
-        words("點餐中", in: springboard).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        words("點餐到 23:59", in: springboard).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["雞腿飯"].waitForExistence(timeout: 20), "the widget opens Today")
         step("65-widget-today", app)
         XCUIDevice.shared.press(.home)

@@ -154,6 +154,8 @@ targets:
     entitlements:
       path: Widgets/Widgets.entitlements
       properties:
+        # The portal's widget pushes (portal#827).
+        aps-environment: development
         keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
     info:
       path: Widgets/Info.plist
