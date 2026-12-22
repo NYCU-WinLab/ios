@@ -8,3 +8,5 @@ Share/Info.plist
 Share/Share.entitlements
 NotificationService/Info.plist
 NotificationService/NotificationService.entitlements
+Widgets/Info.plist
+Widgets/Widgets.entitlements

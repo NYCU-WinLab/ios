@@ -14,8 +14,10 @@ xcrun simctl boot "$SIM" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM" -b >/dev/null
 # The keyboard's first showing explains slide-to-type over the field: mark it seen.
 xcrun simctl spawn "$SIM" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-# Photos reads its sample library on its first launch, which outlasts XCTest's launch timeout: start it once here.
-xcrun simctl launch "$SIM" com.apple.mobileslideshow >/dev/null && sleep 20 && xcrun simctl terminate "$SIM" com.apple.mobileslideshow || true
+# The first launch of Photos (its sample library) and of Shortcuts outlasts XCTest's launch timeout: start them here.
+for warm in com.apple.mobileslideshow com.apple.shortcuts; do
+  xcrun simctl launch "$SIM" $warm >/dev/null && sleep 20 && xcrun simctl terminate "$SIM" $warm || true
+done
 SIM=$SIM python3 scripts/mock-portal.py 8765 &
 mock=$!
 trap 'kill $mock 2>/dev/null; xcrun simctl shutdown "$SIM" 2>/dev/null || true' EXIT
@@ -26,7 +28,9 @@ status=0
 for appearance in ${APPEARANCES:-light dark}; do
   out=build/shots/$appearance
   rm -rf "$out" "build/$appearance.xcresult" && mkdir -p "$out"
-  xcrun simctl ui "$SIM" appearance "$appearance"
+  # A change of appearance, even back to the same one: on a fresh simulator that never changed it, Control Center's
+  # gallery stays empty, the system's own controls included (3 of 3 light runs, 0 of 3 dark).
+  for look in dark light "$appearance"; do xcrun simctl ui "$SIM" appearance $look; sleep 1; done
   xcrun simctl uninstall "$SIM" tw.winlab.app 2>/dev/null || true
   xcrun simctl io "$SIM" recordVideo --force "$out/run.mov" &
   video=$!

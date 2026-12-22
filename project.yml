@@ -31,6 +31,7 @@ targets:
       - package: LiveKit
       - target: Share
       - target: NotificationService
+      - target: Widgets
     entitlements:
       path: WinLab/WinLab.entitlements
       properties:
@@ -136,6 +137,33 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.notification-service
+        TARGETED_DEVICE_FAMILY: "1"
+  # Controls and widgets (issue 25): 開門 in Control Center.
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - WinLab/Door/OpenDoor.swift
+      - WinLab/Portal
+      - WinLab/App/DebugLaunch.swift
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)tw.winlab.app]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: WinLab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tw.winlab.app.widgets
         TARGETED_DEVICE_FAMILY: "1"
   WinLabUITests:
     type: bundle.ui-testing
