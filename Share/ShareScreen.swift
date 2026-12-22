@@ -11,7 +11,7 @@ struct ShareScreen: View {
 
     @State private var portal = Portal(auth: Auth())
     @State private var channels: [Channel]?
-    @State private var items: [Shared]?
+    @State private var shared = SharedItems()
     @State private var failed: String?
     @State private var query = ""
 
@@ -27,7 +27,7 @@ struct ShareScreen: View {
                     .listStyle(.plain)
                     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
                     .navigationDestination(for: Channel.self) { channel in
-                        ShareCompose(channel: channel, items: items, done: done)
+                        ShareCompose(channel: channel, shared: shared, done: done)
                     }
                 } else if let failed {
                     ContentUnavailableView(failed, systemImage: "wifi.exclamationmark")
@@ -52,7 +52,7 @@ struct ShareScreen: View {
             } catch {
                 failed = error.localizedDescription
             }
-            items = await loaded.value
+            shared.items = await loaded.value
         }
     }
 
@@ -100,12 +100,15 @@ struct ShareRow: View {
 struct ShareCompose: View {
     @Environment(Portal.self) private var portal
     let channel: Channel
-    /// nil while the shared items are still being read.
-    let items: [Shared]?
+    /// Observed, not copied: a pushed page keeps the value it was made with, and the items often arrive after it.
+    let shared: SharedItems
     let done: () -> Void
+
+    private var items: [Shared]? { shared.items }
 
     @State private var text = ""
     @State private var sending = false
+    @State private var filled = false
     @State private var failed: String?
 
     private var files: [Shared] { (items ?? []).filter { if case .file = $0 { true } else { false } } }
@@ -113,9 +116,15 @@ struct ShareCompose: View {
     var body: some View {
         Form {
             if items == nil {
-                Section { ProgressView().frame(maxWidth: .infinity) }
-            }
-            if !files.isEmpty {
+                Section {
+                    HStack(spacing: Space.small) {
+                        ProgressView()
+                        Text("正在讀取分享的內容").foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("正在讀取分享的內容")
+                }
+            } else if !files.isEmpty {
                 Section {
                     ScrollView(.horizontal) {
                         HStack(spacing: Space.small) {
@@ -139,24 +148,29 @@ struct ShareCompose: View {
             ToolbarItem(placement: .confirmationAction) {
                 if sending { ProgressView() } else {
                     Button("傳送") { Task { await send() } }
-                        .disabled(items == nil || files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(items == nil
+                            || files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .onAppear(perform: fillWords)
-        .onChange(of: items == nil) { fillWords() }
+        .onAppear(perform: fill)
+        .onChange(of: items == nil) { fill() }
         .alert(failed ?? "", isPresented: Binding(get: { failed != nil }, set: { _ in failed = nil })) {
             Button("好") {}
         }
     }
 
-    /// Copy the shared text or link into the field once the items are read, unless the member already typed.
-    private func fillWords() {
-        guard let items, text.isEmpty else { return }
-        text = items.compactMap { if case .words(let words) = $0 { words } else { nil } }.joined(separator: "\n")
+    /// The shared text or link goes in the field once read, before anything the member typed meanwhile.
+    private func fill() {
+        guard let items, !filled else { return }
+        filled = true
+        let words = items.compactMap { if case .words(let words) = $0 { words } else { nil } }.joined(separator: "\n")
+        guard !words.isEmpty else { return }
+        text = text.isEmpty ? words : words + "\n" + text
     }
 
     private func send() async {
+        guard items != nil else { return }
         sending = true
         defer { sending = false }
         do {
@@ -203,6 +217,12 @@ struct SharedThumb: View {
         .clipShape(.rect(cornerRadius: Corner.inner))
         .accessibilityLabel(picture == nil ? name : "圖片 \(name)")
     }
+}
+
+/// What was shared, nil until every item is read.
+@Observable
+final class SharedItems {
+    var items: [Shared]?
 }
 
 enum ShareMetrics {
