@@ -37,7 +37,7 @@ final class DoorIntentTests: XCTestCase {
         result.tap()
 
         // It asks first: nothing has opened yet.
-        guard let host = host(of: "要開實驗室的門嗎") else { return dump("92-ask") }
+        guard let host = self.host(of: "要開實驗室的門嗎") else { return dump("92-ask") }
         shot("92-ask")
         XCTAssertEqual(doorOpenings(), before, "nothing opens before the member says yes")
         guard let yes = ["Go", "前往", "Continue", "繼續", "Open", "Done"].lazy
