@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 import UserNotifications
-import WidgetKit
 
 /// Notifications: asks once, then gives Portal this phone's APNs tokens (add_app_device), the alert token for
 /// mentions and direct messages and the VoIP token for calls. Portal sends by the member's own notify settings.
@@ -55,7 +54,7 @@ final class Push: NSObject {
             device = try await portal.run("add_app_device", input, as: Added.self).id
             registered = key
             // Signing out removed the widgets' token with the phone's row, and iOS tells it only when it changes.
-            if let widgets = await WidgetCenter.shared.currentPushInfo { await Lab.register(widgets.token, portal: portal) }
+            if let token = await Lab.pushToken() { await Lab.register(token, portal: portal) }
         } catch { failed = true }
     }
 

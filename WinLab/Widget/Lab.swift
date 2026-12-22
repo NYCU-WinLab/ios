@@ -47,6 +47,9 @@ nonisolated struct Lab: Codable, Equatable, Sendable {
     /// Asks iOS to read the widgets again; costs nothing from their daily budget while the app is in front.
     static func reload() { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
 
+    /// The widgets' push token; nil when no widget takes pushes. Off the main actor: WidgetCenter is not Sendable.
+    @concurrent static func pushToken() async -> Data? { await WidgetCenter.shared.currentPushInfo?.token }
+
     /// Gives the portal this phone's widget push token (portal#827), or takes it back with nil. The portal refuses one
     /// before the phone itself is registered (add_app_device), so the app sends it again after that.
     @MainActor static func register(_ token: Data?, portal: Portal) async {
