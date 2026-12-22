@@ -27,8 +27,8 @@ enum Metrics {
     /// Between a tab's large title and its first section, the same on every tab. Moves to WinLabUI's tokens
     /// (NYCU-WinLab/ui#183) once the app uses that package.
     static let belowTitle: CGFloat = Space.small
-    /// A tab's symbol: icons only, large enough to fill the tab.
-    static let tabIcon: CGFloat = 26
+    /// A tab's symbol: icons only, about 25 points wide on screen, the size the system bar uses.
+    static let tabIcon: CGFloat = 19
     /// How long the door button is held before the door opens, and how long it rests after a try.
     static let doorHold: Double = 1
     static let doorRest: Duration = .seconds(5)
