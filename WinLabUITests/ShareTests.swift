@@ -10,7 +10,6 @@ final class ShareTests: XCTestCase {
 
     /// Photos left open would cover the next test's app.
     override func tearDown() {
-        try? hold(false)
         photos.terminate()
         super.tearDown()
     }
