@@ -493,6 +493,15 @@ def push(body):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        started = time.monotonic()
+        try:
+            self.post()
+        finally:
+            took = time.monotonic() - started
+            if took > 3:
+                print(f"mock portal took {took:.0f} s for {self.path}", flush=True)
+
+    def post(self):
         name = self.path.rsplit("/", 1)[-1]
         length = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
@@ -586,10 +595,27 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # The app opens a connection per request, a dozen at once when it starts; the default line of 5 turns some away.
+    request_queue_size = 128
+
+
+def heartbeat():
+    """Says when this process stood still: the CI Mac gave it no time, so what the tests saw was not the app."""
+    last = time.monotonic()
+    while True:
+        time.sleep(1)
+        now = time.monotonic()
+        if now - last > 3:
+            print(f"mock portal stood still for {now - last:.0f} s, load {os.getloadavg()[0]:.0f}", flush=True)
+        last = now
+
+
 if __name__ == "__main__":
     import threading
 
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = Server(("127.0.0.1", PORT), Handler)
+    threading.Thread(target=heartbeat, daemon=True).start()
     server.daemon_threads = True
     server.idle = threading.Event()
     print(f"mock portal on http://127.0.0.1:{PORT}", flush=True)
