@@ -54,6 +54,10 @@ for appearance in ${APPEARANCES:-light dark}; do
   xcodebuild test-without-building -xctestrun "$run" -destination "id=$SIM" \
     -resultBundlePath "build/$appearance.xcresult" -quiet ${group[@]+"${group[@]}"} ${TEST_ARGS:-} || status=1
   kill -INT $video && wait $video || true
+  # What iOS's widget service did with the app: when the galleries miss the app's controls, only this says why.
+  xcrun simctl spawn "$SIM" log show --last 40m --style compact --info --predicate \
+    'process == "chronod" AND (eventMessage CONTAINS[c] "winlab" OR messageType >= 16)' 2>/dev/null \
+    | grep -E '^20' | cut -c1-400 | gzip > "$out/widget-service.txt.gz" || true
   # -quiet hides why a test failed: print each failure.
   xcrun xcresulttool get test-results summary --path "build/$appearance.xcresult" 2>/dev/null | python3 -c '
 import json, sys
